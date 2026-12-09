@@ -1,0 +1,43 @@
+{
+  "name": "@geosynk/12dsynergy-mcp",
+  "version": "0.1.0",
+  "description": "MCP server for 12d Synergy: browse jobs and folders, search and download files, read tasks.",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "12dsynergy-mcp": "dist/index.js"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/geosynk-lab/12dsynergy-mcp.git"
+  },
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "live-check": "node --env-file=.env --import tsx scripts/live-check.ts",
+    "prepack": "tsup"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "eslint": "^10.16.0",
+    "prettier": "^3.10.2",
+    "tsup": "^9.0.0",
+    "tsx": "^4.23.15",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.75.0",
+    "vitest": "^5.1.2"
+  }
+}
