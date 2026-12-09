@@ -144,6 +144,69 @@ if (!tasksOnly) {
       await call("synergy_restore_file", { file_id: fileId, description: "MCP live check: restore" });
       return describe(await findFile());
     });
+    const copyName = `mcp-live-check-${stamp}-copy.txt`;
+    const renamedName = `mcp-live-check-${stamp}-renamed.txt`;
+    const copy = await step("copy within the folder under a new name", async () => {
+      const result = await call<{ file_id?: string }>("synergy_copy_file", {
+        file_id: fileId,
+        folder_id: folderId,
+        new_name: copyName,
+        description: "MCP live check: copy",
+      });
+      console.log(`      copy id ${result.file_id}`);
+      return result;
+    });
+    await step("copy to a name that exists is refused", async () => {
+      try {
+        await call("synergy_copy_file", { file_id: fileId, folder_id: folderId, new_name: copyName, description: "x" });
+      } catch (error) {
+        return `refused with "${error instanceof Error ? error.message : String(error)}"`;
+      }
+      throw new Error("the copy was accepted");
+    });
+    if (copy?.file_id) {
+      const copyId = copy.file_id;
+      const get = () => call<FileRow & { folder_id?: string }>("synergy_get_file", { file_id: copyId });
+      await step("rename the copy", async () => {
+        await call("synergy_rename_file", {
+          file_id: copyId,
+          new_name: renamedName,
+          description: "MCP live check: rename",
+        });
+        const file = await get();
+        return `now "${file.name}", ${describe(file)}`;
+      });
+      await step("rename to another extension is refused without change_extension", async () => {
+        const result = await client.callTool({
+          name: "synergy_rename_file",
+          arguments: { file_id: copyId, new_name: `mcp-live-check-${stamp}.csv`, description: "x" },
+        });
+        if (!result.isError) throw new Error("the rename was accepted");
+        return "refused";
+      });
+      await step("move the copy into a new sub-folder", async () => {
+        const made = await call<{ folder_id: string }>("synergy_create_folder", {
+          name: `mcp-live-check-${stamp}-moved`,
+          parent_folder_id: folderId,
+        });
+        await call("synergy_move_file", {
+          file_id: copyId,
+          folder_id: made.folder_id,
+          description: "MCP live check: move",
+        });
+        const file = await get();
+        return `in sub-folder: ${file.folder_id === made.folder_id}, ${describe(file)}`;
+      });
+      await step("history of the copy", async () => {
+        const history = await call<{ items: { version: number; change: string }[] }>("synergy_get_file_history", {
+          file_id: copyId,
+        });
+        return history.items.map((item) => `v${item.version} ${item.change}`).join(", ");
+      });
+      await step("delete the copy", () =>
+        call("synergy_delete_file", { file_id: copyId, description: "MCP live check: clean up" }),
+      );
+    }
     await step("delete again, to leave the folder clean", async () => {
       await call("synergy_delete_file", { file_id: fileId, description: "MCP live check: clean up" });
       return describe(await findFile());

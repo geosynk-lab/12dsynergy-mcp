@@ -1,7 +1,7 @@
 import type { SynergyHttp } from "./http.js";
 import { toEntityId } from "./ids.js";
 import { toWritableEntityId } from "./server.js";
-import type { EnumItemDto, FileDto, Paged, SearchAttributeDto } from "./types.js";
+import type { ChangedFileDto, EnumItemDto, FileDto, FileHistoryDto, Paged, SearchAttributeDto } from "./types.js";
 
 const DOWNLOAD_TIMEOUT_MS = 10 * 60_000;
 
@@ -230,4 +230,88 @@ export async function checkInFile(
     id: await toWritableEntityId(http, fileId),
     keep_check_out: keepCheckedOut,
   });
+}
+
+/** The server's file change type codes, as a file's history and the changed-files list report them. */
+export const FILE_CHANGE_TYPES = [
+  "none",
+  "added",
+  "changed",
+  "deleted",
+  "moved",
+  "renamed",
+  "replicated",
+  "restored",
+  "copied",
+  "attributes changed",
+] as const;
+
+export function getFileHistory(http: SynergyHttp, fileId: string, page: number, pageSize: number) {
+  return http.get<FileHistoryDto>(`/api/v1/files/${encodeURIComponent(fileId)}/history`, {
+    retrieve_attributes: false,
+    page,
+    page_size: pageSize,
+  });
+}
+
+export interface ChangedFilesQuery {
+  /** Give a job or a folder. */
+  jobId?: string | undefined;
+  folderId?: string | undefined;
+  since: Date;
+  recursive: boolean;
+  page: number;
+  pageSize: number;
+}
+
+const CHANGED_FILES_TIMEOUT_MS = 120_000;
+
+/** Files changed since a moment. The server reads this route's parameters from the body of a GET. */
+export function getChangedFiles(http: SynergyHttp, query: ChangedFilesQuery): Promise<Paged<ChangedFileDto>> {
+  return http.getWithBody<Paged<ChangedFileDto>>(
+    "/api/v1/files/getChangedFiles",
+    {
+      StartDateTime: query.since.toISOString(),
+      IsRecursive: query.recursive,
+      JobId: query.jobId ? toEntityId(query.jobId) : null,
+      FolderId: query.folderId ? toEntityId(query.folderId) : null,
+      Page: query.page,
+      PageSize: query.pageSize,
+    },
+    CHANGED_FILES_TIMEOUT_MS,
+  );
+}
+
+export interface Relocation {
+  fileId: string;
+  folderId: string;
+  /** Name in the destination; the file's present name when it is not being renamed. */
+  name: string;
+  description: string;
+}
+
+async function relocationBody(http: SynergyHttp, change: Relocation) {
+  return {
+    id: await toWritableEntityId(http, change.fileId),
+    folder_id: await toWritableEntityId(http, change.folderId),
+    new_name: change.name,
+    description: change.description,
+    restore_if_deleted: false,
+  };
+}
+
+export async function moveFile(http: SynergyHttp, change: Relocation): Promise<boolean> {
+  const body = { ...(await relocationBody(http, change)), copy_to_new_version: false };
+  return http.post<boolean>("/api/v1/files/move", body);
+}
+
+export async function copyFile(http: SynergyHttp, change: Relocation): Promise<boolean> {
+  const body = { ...(await relocationBody(http, change)), copy_to_new_version: false };
+  return http.post<boolean>("/api/v1/files/copy", body);
+}
+
+/** Renames a file within its folder. `changeExtension` must be true when the new name has another extension. */
+export async function renameFile(http: SynergyHttp, change: Relocation, changeExtension: boolean): Promise<boolean> {
+  const body = { ...(await relocationBody(http, change)), change_extension: changeExtension };
+  return http.post<boolean>("/api/v1/files/rename", body);
 }

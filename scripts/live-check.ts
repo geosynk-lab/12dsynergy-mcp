@@ -33,6 +33,8 @@ interface LiveResult {
   change_attributes: unknown[];
   latest_version: number;
   saved_to: string;
+  total_sets: number;
+  companies: unknown[];
 }
 
 async function call(name: string, args: Record<string, unknown> = {}): Promise<LiveResult> {
@@ -86,6 +88,35 @@ if (folderId) {
     );
   }
 }
+
+// Phase 3 reads. Counts only: names here are the server owner's data.
+const job = await call("synergy_get_job", { job_id: jobId });
+console.log(`get_job(${jobId}): ${job.attributes.length} attributes`);
+
+const weekAgo = new Date(Date.now() - 7 * 24 * 3600_000).toISOString();
+const changedStarted = Date.now();
+const changed = await call("synergy_list_changed_files", { job_id: jobId, since: weekAgo, page_size: 3 });
+console.log(
+  `list_changed_files(${jobId}, last 7 days): ${changed.total_items} files in ${Date.now() - changedStarted} ms`,
+);
+const changedFileId = changed.items[0]?.id;
+if (changedFileId) {
+  const history = await call("synergy_get_file_history", { file_id: changedFileId, page_size: 3 });
+  console.log(`get_file_history(${changedFileId}): ${history.total_items} changes, ${history.items.length} returned`);
+}
+
+const contacts = await call("synergy_search_contacts", { text: "a", page_size: 3 });
+console.log(`search_contacts("a"): ${contacts.total_items} contacts, ${contacts.items.length} returned`);
+const contactId = contacts.items[0]?.id;
+if (contactId) {
+  const contact = await call("synergy_get_contact", { contact_id: contactId });
+  console.log(
+    `get_contact(${contactId}): ${contact.companies.length} companies, ${contact.attributes.length} attributes`,
+  );
+}
+
+const issued = await call("synergy_list_issued_file_sets", { job_id: jobId });
+console.log(`list_issued_file_sets(${jobId}): ${issued.total_sets} sets`);
 
 const attributes = await call("synergy_list_file_search_attributes", { name: "" });
 console.log(`list_file_search_attributes: ${attributes.standard.length} standard, ${attributes.custom.length} custom`);

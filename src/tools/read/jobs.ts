@@ -1,10 +1,10 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import type { SynergyHttp } from "../../client/http.js";
-import { getJobItems, searchJobs } from "../../client/jobs.js";
+import { getJob, getJobItems, searchJobs } from "../../client/jobs.js";
 import { pagingInput, summarisePage } from "../../util/paging.js";
 import { toolResult } from "../result.js";
-import { shapeFolder, shapeJob } from "../shapes.js";
+import { shapeFolder, shapeJob, shapeJobDetails } from "../shapes.js";
 
 export function registerJobTools(server: McpServer, http: SynergyHttp) {
   server.registerTool(
@@ -27,6 +27,17 @@ export function registerJobTools(server: McpServer, http: SynergyHttp) {
           shapeJob,
         ),
       ),
+  );
+
+  server.registerTool(
+    "synergy_get_job",
+    {
+      title: "Get job",
+      description: "Returns a job's details: name, description, path, who created it and when, and its attributes.",
+      inputSchema: { job_id: z.string().describe("Job ID, e.g. 93_1.") },
+      annotations: { readOnlyHint: true },
+    },
+    ({ job_id }) => toolResult(async () => shapeJobDetails(await getJob(http, job_id))),
   );
 
   server.registerTool(

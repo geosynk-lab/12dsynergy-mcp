@@ -15,10 +15,10 @@
 
 An MCP server for [12d Synergy](https://www.12dsynergy.com/). Give it your server URL and a personal access token, and
 an AI client (Claude, Cursor, Copilot and others) can browse jobs and folders, search files, download them and read
-tasks. Anything that changes data is off until you turn it on.
+tasks, contacts and issued file sets. Anything that changes data is off until you turn it on.
 
-> **Status:** not yet published to npm. The read-only tools (phase 1) are built and checked against a 12d Synergy 5.1
-> server. The modify tools (phase 2) are built and checked the same way, inside a scratch folder.
+> **Status:** not yet published to npm. All three phases are built and checked against a 12d Synergy 5.1 server,
+> except the issued file set tools and `synergy_create_job`, which are unit-tested only.
 > See [implementation_plan.md](implementation_plan.md) and [walkthrough.md](walkthrough.md).
 
 - **Read-only by default:** modify tools do not exist for the AI client unless you set one flag.
@@ -73,7 +73,7 @@ On start the server checks the URL, the token and the server version, and stops 
 
 ## 🧰 Tools
 
-### Read-only (phase 1)
+### Read-only
 
 | Tool | What it does |
 |---|---|
@@ -86,6 +86,13 @@ On start the server checks the URL, the token and the server version, and stops 
 | `synergy_search_files` | Searches files in a job or folder by name, content and attribute filters |
 | `synergy_download_file` | Saves a file version to the download folder and returns the path |
 | `synergy_list_tasks` | Lists or searches the tasks of a job |
+| `synergy_get_job` | Returns a job's details and attributes |
+| `synergy_get_file_history` | Lists the changes made to a file: version, kind of change, who, when, description |
+| `synergy_list_changed_files` | Lists the files changed since a date in a job or folder |
+| `synergy_search_contacts` / `synergy_get_contact` | Finds contacts; returns one with its companies and attributes |
+| `synergy_list_issued_file_sets` | Lists a job's issued file sets by type |
+| `synergy_get_issued_file_set` | Describes a set, the files of a set version, or one issue with its recipients |
+| `synergy_download_issue` | Saves an issue's files as a zip, or its transmittal, to the download folder |
 
 Lists return 25 items per page (100 at most) with the total count, so a large job does not flood the conversation.
 
@@ -98,7 +105,7 @@ Two tools can be slow on a large job, because of how the server answers:
 Every route used is in the API reference that each 12d Synergy server publishes at `/api-docs/ui/index`. Some of
 them, file search among them, are not described on the 12d Synergy help website.
 
-### Modify (phase 2, only with `SYNERGY_ALLOW_MODIFY=true`)
+### Modify (only with `SYNERGY_ALLOW_MODIFY=true`)
 
 | Tool | What it does |
 |---|---|
@@ -108,6 +115,8 @@ them, file search among them, are not described on the 12d Synergy help website.
 | `synergy_checkout_file` / `synergy_checkin_file` / `synergy_cancel_checkout` | Check-out workflow |
 | `synergy_delete_file` / `synergy_restore_file` | Marks a file as deleted, or restores a deleted one |
 | `synergy_delete_task` | Deletes a task; there is no restore tool for tasks |
+| `synergy_move_file` / `synergy_copy_file` / `synergy_rename_file` | Moves, copies or renames a file; refused when the name is taken |
+| `synergy_create_job` | Creates a job or sub-job; there is no tool that deletes a job |
 
 Uploading a name that already exists in the folder is refused unless you ask for a new version. Uploads are limited to
 200 MB per file, and every upload, check-in, delete and restore needs a change description,
@@ -118,7 +127,8 @@ read on your machine, so turn it on only for clients you trust.
 
 - With the flag off, the modify tools are not registered, so the AI client cannot see or call them.
 - Permanent removal of a file (purge) is never available, with or without the flag. A deleted file can be restored.
-- Deleting a task is the one action here with no undo; its description tells the AI client to confirm with you first.
+- Deleting a task and creating a job have no undo here; their descriptions tell the AI client to confirm with you first.
+- Issuing a file set, which emails files to contacts, is not available, and neither is editing contacts or companies.
 - The token is never written to logs, tool results or error messages.
 - Downloads are saved only inside the download folder, whatever the file is named on the server.
 
@@ -128,7 +138,7 @@ read on your machine, so turn it on only for clients you trust.
 |---|---|---|
 | 1 | Read-only tools: jobs, folders, files, file search, download, tasks | built, not released |
 | 2 | Modify tools behind the flag: upload, folders, tasks, check-out, delete and restore | built, not released |
-| 3 | Transmittals, issues, contacts, create a job, move and copy files, file history | later |
+| 3 | Job details, file history, changed files, contacts, issued file sets; move, copy, rename, create a job | built, not released |
 
 ---
 

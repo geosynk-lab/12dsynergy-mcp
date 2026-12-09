@@ -5,8 +5,11 @@ import {
   cancelCheckout,
   checkInFile,
   checkoutFile,
+  copyFile,
   deleteFile,
   getFile,
+  moveFile,
+  renameFile,
   restoreFile,
 } from "../../client/files.js";
 import { getFolderFiles } from "../../client/folders.js";
@@ -183,6 +186,106 @@ export function registerModifyFileTools(server: McpServer, http: SynergyHttp) {
         if (!file.FolderID) throw new Error("The 12d Synergy server did not say which folder this file belongs to.");
         expectAccepted(await restoreFile(http, file_id, file.FolderID.IDString, description), "restore the file");
         return { restored: true, file_id, file_name: file.FileName, folder_id: file.FolderID.IDString };
+      }),
+  );
+
+  const extensionOf = (name: string) => (name.includes(".") ? (name.split(".").pop() ?? "").toLowerCase() : "");
+
+  /** Refuses when the destination already holds the name; the server would otherwise decide by itself. */
+  async function expectNameFree(folderId: string, name: string, skipFileId?: string) {
+    const existing = await findByName(http, folderId, name);
+    if (existing && existing.ID.IDString !== skipFileId) {
+      throw new Error(
+        `"${name}" already exists in the destination folder (file ${existing.ID.IDString}). Choose another name.`,
+      );
+    }
+  }
+
+  server.registerTool(
+    "synergy_move_file",
+    {
+      title: "Move file",
+      description:
+        "Moves a file, with its versions and history, to another folder. Refused when the destination already has a file of that name.",
+      inputSchema: {
+        file_id: fileId,
+        folder_id: z.string().describe("Destination folder ID, e.g. 327999_1."),
+        description: changeDescription,
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+    },
+    ({ file_id, folder_id, description }) =>
+      toolResult(async () => {
+        const file = await getFile(http, file_id);
+        await expectNameFree(folder_id, file.FileName);
+        const moved = await moveFile(http, { fileId: file_id, folderId: folder_id, name: file.FileName, description });
+        expectAccepted(moved, "move the file");
+        return {
+          moved: true,
+          file_id,
+          file_name: file.FileName,
+          from_folder_id: file.FolderID?.IDString,
+          folder_id,
+        };
+      }),
+  );
+
+  server.registerTool(
+    "synergy_copy_file",
+    {
+      title: "Copy file",
+      description:
+        "Copies the latest version of a file into a folder as a new file, optionally under a new name. Refused when the destination already has a file of that name.",
+      inputSchema: {
+        file_id: fileId,
+        folder_id: z.string().describe("Destination folder ID; may be the file's own folder when new_name is given."),
+        new_name: z.string().optional().describe("Name for the copy. Defaults to the file's name."),
+        description: changeDescription,
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+    },
+    ({ file_id, folder_id, new_name, description }) =>
+      toolResult(async () => {
+        const file = await getFile(http, file_id);
+        const name = new_name?.trim() || file.FileName;
+        await expectNameFree(folder_id, name);
+        const copied = await copyFile(http, { fileId: file_id, folderId: folder_id, name, description });
+        expectAccepted(copied, "copy the file");
+        const copy = await findByName(http, folder_id, name);
+        return { copied: true, source_file_id: file_id, file_id: copy?.ID.IDString, file_name: name, folder_id };
+      }),
+  );
+
+  server.registerTool(
+    "synergy_rename_file",
+    {
+      title: "Rename file",
+      description:
+        "Renames a file in its folder. The extension is kept unless change_extension is true, because another extension can make a file unusable.",
+      inputSchema: {
+        file_id: fileId,
+        new_name: z.string().min(1).describe("New file name, with its extension."),
+        change_extension: z.boolean().default(false).describe("Allow the new name to have another extension."),
+        description: changeDescription,
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+    },
+    ({ file_id, new_name, change_extension, description }) =>
+      toolResult(async () => {
+        const file = await getFile(http, file_id);
+        if (!file.FolderID) throw new Error("The 12d Synergy server did not say which folder this file belongs to.");
+        const name = new_name.trim();
+        const extensionChanges = extensionOf(name) !== extensionOf(file.FileName);
+        if (extensionChanges && !change_extension) {
+          throw new Error(
+            `"${name}" has another extension than "${file.FileName}". Keep the extension, or set change_extension to true.`,
+          );
+        }
+        const folderId = file.FolderID.IDString;
+        await expectNameFree(folderId, name, file_id);
+        const renamed = await renameFile(http, { fileId: file_id, folderId, name, description }, extensionChanges);
+        expectAccepted(renamed, "rename the file");
+        return { renamed: true, file_id, previous_name: file.FileName, file_name: name };
       }),
   );
 }

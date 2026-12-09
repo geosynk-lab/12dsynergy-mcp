@@ -23,6 +23,7 @@ export interface JobDto {
   ParentJobID: EntityId | null;
   NoOfChildren: number;
   NoOfFolders: number;
+  Attributes?: AttributeValueDto[] | null;
 }
 
 export interface FolderDto {
@@ -98,6 +99,88 @@ export interface SearchAttributeDto {
 export interface ContactDto {
   first_name: string | null;
   last_name: string | null;
+}
+
+export interface ContactDetailsDto extends ContactDto {
+  id: EntityId;
+  email: string | null;
+  is_user: boolean;
+  active: boolean;
+  companies?: { id: EntityId; name: string | null }[] | null;
+  attributes?: AttributeValueDto[] | null;
+}
+
+/** One entry in a file's history. */
+export interface FileChangeDto {
+  version: number;
+  change_by: string | null;
+  utc_change_time: string | null;
+  change_type: number;
+  file_change_data: { description: string | null } | null;
+}
+
+export interface FileHistoryDto extends Omit<Paged<never>, "Result"> {
+  History: FileChangeDto[];
+}
+
+export interface ChangedFileDto {
+  Id: EntityId;
+  Name: string;
+  ChangeTime: string | null;
+  ChangeType: number;
+  ParentFolderId: EntityId | null;
+  ParentJobId: EntityId | null;
+}
+
+export interface IssuedFileSetTypeDto {
+  type_id: EntityId;
+  type_name: string | null;
+  description: string | null;
+  num_file_sets: number;
+}
+
+/** A file as issued file sets list it; the field names differ from FileDto. */
+export interface IssuedFileDto {
+  file_id: EntityId;
+  file_name: string;
+  version: number;
+  path?: string | null;
+}
+
+export interface IssueDto {
+  id: EntityId;
+  issue_date: string | null;
+  issued_by: ContactDto | null;
+  issued_to: unknown[] | null;
+  additional_note: string | null;
+  transmittal_file_name: string | null;
+  set_version: number;
+}
+
+export interface IssuedFileSetDto {
+  id: EntityId;
+  name: string;
+  description: string | null;
+  set_version: number;
+  has_issues: boolean;
+  created_date_utc: string | null;
+  created_by: ContactDto | null;
+  versions: { version: number; files: IssuedFileDto[] | null; issues: IssueDto[] | null }[] | null;
+}
+
+export interface IssueContactDto {
+  contact: ContactDetailsDto | null;
+}
+
+export interface IssueDetailsDto {
+  IssueID: EntityId;
+  IssueSetID: EntityId;
+  Files: { file_id: EntityId; file_name: string; version: number }[] | null;
+  Notes: string | null;
+  To: IssueContactDto[] | null;
+  Cc: IssueContactDto[] | null;
+  HasTransmittalFile: boolean;
+  TransmittalFileName: string | null;
 }
 
 export interface TaskDto {
