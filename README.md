@@ -20,7 +20,7 @@ tasks. Anything that changes data is off until you turn it on.
 
 - **Read-only by default:** modify tools do not exist for the AI client unless you set one flag.
 - **Runs on your machine:** the token stays in your own MCP client configuration.
-- **Not an official 12d product:** built and maintained by Geosynk on the public REST API.
+- **Not an official 12d product:** built and maintained by Geosynk on the 12d Synergy REST API.
 
 ---
 
@@ -78,9 +78,9 @@ On start the server checks the URL, the token and the server version, and stops 
 | `synergy_search_jobs` | Finds jobs by name, quick term or attributes |
 | `synergy_list_job_items` | Lists a job's sub-jobs and top-level folders |
 | `synergy_list_folder` | Lists a folder's sub-folders and files |
-| `synergy_get_file` | Returns a file's details, version and attributes |
-| `synergy_list_file_search_attributes` | Lists the attributes file search accepts (unofficial) |
-| `synergy_search_files` | Searches files by name and attribute filters (unofficial) |
+| `synergy_get_file` | Returns a file's details, latest version and the attributes set on it |
+| `synergy_list_file_search_attributes` | Lists the attributes file search accepts, with the allowed values of choice attributes |
+| `synergy_search_files` | Searches files in a job or folder by name, content and attribute filters |
 | `synergy_download_file` | Saves a file version to the download folder and returns the path |
 | `synergy_list_tasks` | Lists or searches the tasks of a job |
 
@@ -92,8 +92,8 @@ Two tools can be slow on a large job, because of how the server answers:
 - `synergy_list_tasks` can take up to a minute on first use for a job with many tasks; the server sends every task at
   once. The result is kept for five minutes, so further calls are immediate.
 
-"Unofficial" tools use routes that the 12d Synergy web client uses but the public API documentation does not list.
-They can change with a server upgrade; the tool reports clearly when the server rejects a call.
+Every route used is in the API reference that each 12d Synergy server publishes at `/api-docs/ui/index`. Some of
+them, file search among them, are not described on the 12d Synergy help website.
 
 ### Modify (phase 2, only with `SYNERGY_ALLOW_MODIFY=true`)
 

@@ -20,15 +20,22 @@ export function registerSearchTools(server: McpServer, http: SynergyHttp) {
     {
       title: "List file search attributes",
       description:
-        "Lists attribute names that synergy_search_files accepts as filters: the standard ones, plus custom attributes whose name contains `name`. Unofficial: uses a route the 12d Synergy web client uses, which is not in the public API documentation.",
-      inputSchema: { name: z.string().optional().describe("Also look up custom attributes whose name contains this.") },
+        "Lists attribute names that synergy_search_files accepts as filters: the standard ones, plus custom file attributes whose name starts with `name`. Choice attributes list their allowed values.",
+      inputSchema: {
+        name: z
+          .string()
+          .optional()
+          .describe(
+            "Also list custom attributes whose name starts with this. An empty string lists every custom attribute.",
+          ),
+      },
       annotations: { readOnlyHint: true },
     },
     ({ name }) =>
       toolResult(async () => {
         const [standard, custom] = await Promise.all([
           getStandardFileSearchAttributes(http),
-          name ? findCustomSearchAttributes(http, name) : Promise.resolve([]),
+          name !== undefined ? findCustomSearchAttributes(http, name) : Promise.resolve([]),
         ]);
         return { standard: standard.map(shapeSearchAttribute), custom: custom.map(shapeSearchAttribute) };
       }),
@@ -39,7 +46,7 @@ export function registerSearchTools(server: McpServer, http: SynergyHttp) {
     {
       title: "Search files",
       description:
-        "Searches files inside one job or one folder by file name, content text and attribute filters. Give exactly one of job_id or folder_id. Searching a large job can take up to a minute; a file name or a folder scope makes it faster. Unofficial: uses a route the 12d Synergy web client uses, which is not in the public API documentation.",
+        "Searches files inside one job or one folder by file name, content text and attribute filters. Give exactly one of job_id or folder_id. Searching a large job can take up to a minute; a file name or a folder scope makes it faster.",
       inputSchema: {
         job_id: z.string().optional().describe("Search within this job, e.g. 93_1."),
         folder_id: z.string().optional().describe("Search within this folder, e.g. 327999_1."),
@@ -51,7 +58,9 @@ export function registerSearchTools(server: McpServer, http: SynergyHttp) {
             z.object({
               attribute: z.string().describe("Attribute name from synergy_list_file_search_attributes."),
               operator: z.enum(operators).default("="),
-              value: z.union([z.string(), z.number(), z.boolean()]),
+              value: z
+                .union([z.string(), z.number(), z.boolean()])
+                .describe("For a choice attribute, one of its listed values."),
             }),
           )
           .default([])

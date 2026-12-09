@@ -21,7 +21,7 @@ $ pnpm lint
 $ eslint .
 $ pnpm test
  Test Files  4 passed (4)
-      Tests  39 passed (39)
+      Tests  42 passed (42)
 $ pnpm build
 ESM ⚡️ Build success in 20ms
 ```
@@ -39,27 +39,33 @@ list_folder(327999_1): 16 sub-folders, 0 files, keys id/name/sub_folders/updated
 search_files(folder 327999_1, "pdf"): 7 files in 1867 ms
 search_files(+ Version > 1): 3 files
 get_file + download_file(7334439_1): v1, 83806 bytes saved under <download folder>
-list_file_search_attributes: 19 standard
-list_tasks(93_1): 28 open tasks in 36774 ms; repeat call 0 ms
+list_file_search_attributes: 19 standard, 173 custom
+search_files(custom choice attribute #1 = its first value): 23 files
+get_file(5440162_1): 7 attributes, 0 change attributes
+list_tasks(93_1): 28 open tasks in 37508 ms; repeat call 1 ms
 live check passed
 ```
 
 ## What the real server taught us
 
-These were found by calling the server, not from the documentation.
+These were found by calling the server and by reading the API spec the server publishes at `/api-docs/api/v1`
+(browsable at `/api-docs/ui/index`). The help website describes only part of that spec.
 
 | Finding | What the code does about it |
 |---|---|
 | Job search returns a 500 error unless every body field is present, even empty ones | `searchJobs` always sends all five fields |
 | An unknown job ID returns an empty listing with status 200, not 404 | Nothing; the tool reports an empty job |
 | The folder "items" route includes deleted files; the "files" route can hide them | `synergy_list_folder` takes sub-folders from one and files from the other, hiding deleted files by default |
-| File search is not documented. Its body was recovered from the web client: `FileName`, `Contents`, `Attributes`, `LimitSearchTo` (1 job, 2 job and sub-jobs, 3 folder, 4 folder and sub-folders), `LimitID`, `ShowDeletedFiles`, `Page`, `PageSize` | `searchFiles` builds exactly this |
+| File search is missing from the help website but is in the server spec as `FileSearchModel`: `FileName`, `Contents`, `Attributes`, `LimitSearchTo` (1 job, 2 job and sub-jobs, 3 folder, 4 folder and sub-folders), `LimitID`, `ShowDeletedFiles`, `Page`, `PageSize` | `searchFiles` builds exactly this |
+| The custom attribute lookup takes a numeric context (8 file attributes, 16 file change attributes) and matches the start of the name. Sending the word "File" silently returns job, folder and contact attributes instead | `findCustomSearchAttributes` queries contexts 8 and 16. An earlier version sent "File"; reading the spec exposed the bug |
+| A choice attribute is filtered by its choice record, not by the choice's text | The filter value is matched to a choice by text; an unknown value is refused with the list of allowed values |
+| A file's attribute values are wrapped as `{ _value, enum_id, value_id }` | `synergy_get_file` returns plain name and value pairs |
+| The API browser and its spec are public, and return an error when a token is sent | The spec was read without a token |
 | File search needs a scope; without `LimitID` it returns a 500 error | The tool requires exactly one of `job_id` or `folder_id` |
 | `LimitID` must be the object form (`_id`, `_server_id`, `IDString`), not just the string | `toEntityId` converts `93_1` and rejects anything else before a request is sent |
 | An unfiltered search of a whole job did not finish in 60 seconds; a name search took 25 seconds | 120-second timeout; the tool description tells the model to narrow the search |
 | The documented task search returned nothing for the test job | `synergy_list_tasks` uses the task list route instead |
 | The task list route has no paging: one job returned 1,017 tasks as an 11 MB tree in about 40 seconds | Tasks are flattened, kept for five minutes, and paged and filtered locally |
-| The server's own API browser returns an error on this server | Routes were read from the web client's scripts |
 
 ## Methodology
 
@@ -119,10 +125,11 @@ to catch what recorded shapes cannot: the differences between the documentation 
 
 ## Not done, or different from the plan
 
-- **File attributes on `synergy_get_file`:** not returned. The files inspected had no attributes, so the shape is
-  unconfirmed.
-- **Custom attribute filters:** the lookup is built, but only filters on standard attributes (`Version`) were checked
-  live. The test server listed no custom file attributes.
+- **Custom attribute filters:** checked live for a standard attribute (`Version`) and one custom choice attribute.
+  Text, date, yes/no and contact attributes use the same mechanism but were not run.
+- **File change attributes:** returned by `synergy_get_file`, but the file checked had none, so that part is unconfirmed.
+- **Attributes in search results:** the spec has a `RetrieveAttributes` flag for file search. One trial returned no
+  attributes, so search and folder listings do not include them; use `synergy_get_file` for a file's attributes.
 - **Filter operators:** `=` and `>` were checked live; the others use the same mechanism but were not run.
 - **Content search (`contents`):** passed through to the server; not checked live.
 - **Recorded fixtures:** the plan called for recorded responses. The tests use small hand-written records in the same

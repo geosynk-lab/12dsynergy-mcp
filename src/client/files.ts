@@ -1,6 +1,6 @@
 import type { SynergyHttp } from "./http.js";
 import { toEntityId } from "./ids.js";
-import type { FileDto, Paged, SearchAttributeDto } from "./types.js";
+import type { EnumItemDto, FileDto, Paged, SearchAttributeDto } from "./types.js";
 
 const DOWNLOAD_TIMEOUT_MS = 10 * 60_000;
 
@@ -58,19 +58,41 @@ export interface FileSearch {
   pageSize: number;
 }
 
-/** Unofficial route: the standard attributes that file search accepts. */
+/** The server's numeric codes for the two kinds of file attribute. */
+const ATTRIBUTE_CONTEXT = { file: 8, fileChange: 16 } as const;
+
+/** The standard attributes that file search accepts (date added, version, checked out, ...). */
 export function getStandardFileSearchAttributes(http: SynergyHttp): Promise<SearchAttributeDto[]> {
   return http.get<SearchAttributeDto[]>("/api/v1/attributes/getStandardFileSearchAttributes");
 }
 
-/** Unofficial route: custom attributes whose name contains `name`. */
+/** Custom file attributes and file change attributes whose name starts with `name` (all of them when empty). */
 export async function findCustomSearchAttributes(http: SynergyHttp, name: string): Promise<SearchAttributeDto[]> {
-  return (
-    (await http.get<SearchAttributeDto[] | null>("/api/v1/files/SearchAttributes", { name, context: "File" })) ?? []
+  const lookups = Object.values(ATTRIBUTE_CONTEXT).map((context) =>
+    http.get<SearchAttributeDto[] | null>("/api/v1/files/SearchAttributes", { name, context }),
   );
+  return (await Promise.all(lookups)).flatMap((found) => found ?? []);
+}
+
+export function enumItemsOf(attribute: SearchAttributeDto): EnumItemDto[] {
+  const direct = attribute.Attribute.EnumItems ?? [];
+  return direct.length > 0 ? direct : (attribute.Attribute.Info?.enum_items ?? []);
 }
 
 const sameName = (a: string | null | undefined, b: string) => (a ?? "").trim().toLowerCase() === b.trim().toLowerCase();
+
+/** A choice attribute is searched by its choice record, not by the choice's text. */
+function resolveValue(definition: SearchAttributeDto, filter: FileSearchFilter): unknown {
+  const choices = enumItemsOf(definition);
+  if (choices.length === 0 || typeof filter.value !== "string") return filter.value;
+  const wanted = filter.value;
+  const choice = choices.find((item) => sameName(item.value, wanted) || sameName(item.display_name, wanted));
+  if (!choice) {
+    const allowed = choices.map((item) => item.display_name ?? item.value).join(", ");
+    throw new Error(`"${wanted}" is not a value of the attribute "${filter.attribute}". Allowed values: ${allowed}.`);
+  }
+  return choice;
+}
 
 async function resolveFilter(http: SynergyHttp, standard: SearchAttributeDto[], filter: FileSearchFilter) {
   const matches = (attribute: SearchAttributeDto) =>
@@ -85,13 +107,13 @@ async function resolveFilter(http: SynergyHttp, standard: SearchAttributeDto[], 
   }
   return {
     ...definition,
-    Value: filter.value,
+    Value: resolveValue(definition, filter),
     Operation: SEARCH_OPERATORS[filter.operator],
     OperationName: filter.operator,
   };
 }
 
-/** Unofficial route: the search the 12d Synergy web client uses. */
+/** Searches files within one job or one folder. */
 export async function searchFiles(http: SynergyHttp, search: FileSearch): Promise<Paged<FileDto>> {
   const standard = search.filters.length > 0 ? await getStandardFileSearchAttributes(http) : [];
   const attributes = await Promise.all(search.filters.map((filter) => resolveFilter(http, standard, filter)));

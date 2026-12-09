@@ -9,18 +9,19 @@ import { downloadFile, getFile } from "../../client/files.js";
 import type { SynergyHttp } from "../../client/http.js";
 import { resolveDownloadPath } from "../../util/paths.js";
 import { toolResult } from "../result.js";
-import { shapeFile } from "../shapes.js";
+import { shapeFileDetails } from "../shapes.js";
 
 export function registerFileTools(server: McpServer, http: SynergyHttp, downloadDir: string) {
   server.registerTool(
     "synergy_get_file",
     {
       title: "Get file",
-      description: "Returns a file's details: name, path, state, latest version, size and who last changed it.",
+      description:
+        "Returns a file's details: name, path, state, latest version, size, who last changed it, and the attributes set on it.",
       inputSchema: { file_id: z.string().describe("File ID, e.g. 5527001_1.") },
       annotations: { readOnlyHint: true },
     },
-    ({ file_id }) => toolResult(async () => shapeFile(await getFile(http, file_id))),
+    ({ file_id }) => toolResult(async () => shapeFileDetails(await getFile(http, file_id))),
   );
 
   server.registerTool(

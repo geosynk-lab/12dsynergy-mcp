@@ -250,17 +250,98 @@ describe("synergy_search_files", () => {
   });
 });
 
-describe("synergy_list_file_search_attributes", () => {
-  it("lists standard attributes, and custom ones only when a name is given", async () => {
-    const { call, calls } = await connectTestClient({
-      "GET /api/v1/attributes/getStandardFileSearchAttributes": { json: [searchAttribute("Version", "version")] },
-      "GET /api/v1/files/SearchAttributes": { json: [searchAttribute("Discipline", "discipline")] },
-    });
+const choiceAttribute = () => ({
+  ...searchAttribute("Discipline", "discipline"),
+  Context: "File",
+  Attribute: {
+    Name: "discipline",
+    DisplayName: "Discipline",
+    AttributeTypeName: "Contracts.Data.AttributeEnumItem",
+    IsEnum: true,
+    IsTrueFalse: false,
+    EnumItems: [],
+    Info: {
+      enum_items: [
+        { value: "CIV", display_name: "Civil", id: id("11_1") },
+        { value: "STR", display_name: "Structural", id: id("12_1") },
+      ],
+    },
+  },
+});
+
+describe("custom attributes", () => {
+  const routes = {
+    "GET /api/v1/attributes/getStandardFileSearchAttributes": { json: [searchAttribute("Version", "version")] },
+    "GET /api/v1/files/SearchAttributes": { json: [choiceAttribute()] },
+    "POST /api/v1/files/search": { json: page([file("900_1", "plan.pdf")]) },
+  };
+
+  it("lists standard attributes, and looks up custom ones only when a name is given", async () => {
+    const { call, calls } = await connectTestClient(routes);
     const plain = await call("synergy_list_file_search_attributes");
-    expect(plain.data).toEqual({ standard: [{ name: "Version", type: "Int32" }], custom: [] });
+    expect(plain.data).toEqual({ standard: [{ name: "Version", kind: "File", type: "Int32" }], custom: [] });
     expect(calls).toHaveLength(1);
+
     const named = await call("synergy_list_file_search_attributes", { name: "disc" });
-    expect(named.data.custom).toEqual([{ name: "Discipline", type: "Int32" }]);
+    expect(named.data.custom[0]).toEqual({
+      name: "Discipline",
+      kind: "File",
+      type: "choice",
+      values: ["Civil", "Structural"],
+    });
+    // The server wants numeric contexts: 8 for file attributes, 16 for file change attributes.
+    const contexts = calls
+      .filter((c) => c.url.pathname === "/api/v1/files/SearchAttributes")
+      .map((c) => c.url.searchParams.get("context"));
+    expect(contexts.sort()).toEqual(["16", "8"]);
+  });
+
+  it("sends a choice filter as the choice record, matched by its text", async () => {
+    const { call, calls } = await connectTestClient(routes);
+    await call("synergy_search_files", { job_id: "93_1", filters: [{ attribute: "discipline", value: "civil" }] });
+    const body = calls.find((c) => c.url.pathname === "/api/v1/files/search")?.body as {
+      Attributes: { Value: unknown }[];
+    };
+    expect(body.Attributes[0]?.Value).toEqual({ value: "CIV", display_name: "Civil", id: id("11_1") });
+  });
+
+  it("names the allowed values when a choice does not exist", async () => {
+    const { call, calls } = await connectTestClient(routes);
+    const result = await call("synergy_search_files", {
+      job_id: "93_1",
+      filters: [{ attribute: "Discipline", value: "Marine" }],
+    });
+    expect(result.text).toBe(
+      '"Marine" is not a value of the attribute "Discipline". Allowed values: Civil, Structural.',
+    );
+    expect(calls.some((c) => c.url.pathname === "/api/v1/files/search")).toBe(false);
+  });
+});
+
+describe("synergy_get_file", () => {
+  it("returns the attributes set on the file as plain name and value pairs", async () => {
+    const { call } = await connectTestClient({
+      "GET /api/v1/files/900_1": {
+        json: {
+          ...file("900_1", "plan.pdf"),
+          Attributes: [
+            {
+              name: "discipline",
+              display_name: "Discipline",
+              value: { _value: "Civil", enum_id: id("1_1"), value_id: null },
+            },
+            { name: "sheets", display_name: null, value: { _value: 4, enum_id: null, value_id: null } },
+          ],
+          ChangeAttributes: null,
+        },
+      },
+    });
+    const result = await call("synergy_get_file", { file_id: "900_1" });
+    expect(result.data.attributes).toEqual([
+      { name: "Discipline", value: "Civil" },
+      { name: "sheets", value: 4 },
+    ]);
+    expect(result.data.change_attributes).toEqual([]);
   });
 });
 

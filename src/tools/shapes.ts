@@ -1,5 +1,6 @@
 import type { FlatTask } from "../client/tasks.js";
-import type { FileDto, FolderDto, JobDto, SearchAttributeDto } from "../client/types.js";
+import { enumItemsOf } from "../client/files.js";
+import type { AttributeValueDto, FileDto, FolderDto, JobDto, SearchAttributeDto } from "../client/types.js";
 
 /** Compact views of API records: what a model needs to pick the next call, and nothing else. */
 
@@ -35,12 +36,31 @@ export const shapeFile = (file: FileDto) => ({
   last_changed: file.LastChangedTime ?? undefined,
 });
 
-export const shapeSearchAttribute = (attribute: SearchAttributeDto) => ({
-  name: attribute.Name,
-  type: attribute.Attribute.IsTrueFalse
-    ? "yes/no"
-    : (attribute.Attribute.AttributeTypeName?.split(".").pop() ?? "unknown"),
+const plainValue = (value: AttributeValueDto["value"]) =>
+  value !== null && typeof value === "object" ? (value._value ?? null) : value;
+
+const shapeAttributes = (attributes: AttributeValueDto[] | null | undefined) =>
+  (attributes ?? []).map((attribute) => ({
+    name: attribute.display_name ?? attribute.name ?? "",
+    value: plainValue(attribute.value),
+  }));
+
+/** A file with the attributes set on it. */
+export const shapeFileDetails = (file: FileDto) => ({
+  ...shapeFile(file),
+  attributes: shapeAttributes(file.Attributes),
+  change_attributes: shapeAttributes(file.ChangeAttributes),
 });
+
+export const shapeSearchAttribute = (attribute: SearchAttributeDto) => {
+  const choices = enumItemsOf(attribute).map((item) => item.display_name ?? item.value ?? "");
+  return {
+    name: attribute.Name,
+    kind: attribute.Context,
+    type: choices.length > 0 ? "choice" : (attribute.Attribute.AttributeTypeName?.split(".").pop() ?? "unknown"),
+    values: choices.length > 0 ? choices : undefined,
+  };
+};
 
 export const shapeTask = (task: FlatTask) => ({
   id: task.id.IDString,

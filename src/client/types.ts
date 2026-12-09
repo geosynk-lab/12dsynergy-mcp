@@ -47,6 +47,8 @@ export interface FileDto {
   IsCheckedOut: boolean;
   LastChangedBy: string | null;
   LastChangedTime: string | null;
+  Attributes?: AttributeValueDto[] | null;
+  ChangeAttributes?: AttributeValueDto[] | null;
 }
 
 export interface JobItemsDto {
@@ -59,6 +61,19 @@ export interface FolderItemsDto {
   ParentFolderID: EntityId | null;
   JobID: EntityId | null;
   SubFolders: FolderDto[];
+}
+
+export interface EnumItemDto {
+  value: string | null;
+  display_name: string | null;
+  [other: string]: unknown;
+}
+
+/** An attribute set on a file. The value is wrapped; `_value` holds the plain value. */
+export interface AttributeValueDto {
+  name: string | null;
+  display_name: string | null;
+  value: { _value?: unknown } | string | number | boolean | null;
 }
 
 /** A searchable attribute, as the server lists it and as it must be sent back in a search. */
@@ -74,7 +89,8 @@ export interface SearchAttributeDto {
     AttributeTypeName: string | null;
     IsEnum: boolean;
     IsTrueFalse: boolean;
-    EnumItems: unknown[] | null;
+    EnumItems: EnumItemDto[] | null;
+    Info?: { enum_items: EnumItemDto[] | null } | null;
   };
   [other: string]: unknown;
 }

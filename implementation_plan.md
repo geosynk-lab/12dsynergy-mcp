@@ -17,7 +17,7 @@ An MCP server that lets an AI client work with a 12d Synergy server. The user su
 | Write safety | Read-only by default; modify tools are not registered unless `SYNERGY_ALLOW_MODIFY=true` |
 | Delete | Soft delete and restore only; purge is never exposed |
 | Versions | v5 and later, one code path, version checked at startup |
-| Unofficial routes | Used only where no documented route exists; labelled "unofficial" in the tool description |
+| API reference | The server's own spec at `/api-docs/api/v1` (browsable at `/api-docs/ui/index`, without a token). It lists 286 routes; the help website describes only some of them |
 | Download | Saved to a local folder; the tool returns the path |
 | Testing | Unit tests on recorded responses, plus a read-only live check run by hand |
 
@@ -84,28 +84,32 @@ Design rules:
 | `synergy_list_job_items` | List a job's sub-jobs and top-level folders | `GET /api/v1/jobs/{id}/items` | yes |
 | `synergy_list_folder` | List a folder's sub-folders and files, paged | `GET /api/v1/folders/{id}/items`, `/files` | yes |
 | `synergy_get_file` | File details, versions and attributes | `GET /api/v1/files/{id}?retrieve_attributes=true` | yes |
-| `synergy_list_file_search_attributes` | List the attributes that file search accepts | `GET /api/v1/attributes/getStandardFileSearchAttributes` | no |
-| `synergy_search_files` | Search files by name and attribute filters | `POST /api/v1/files/search` | no |
+| `synergy_list_file_search_attributes` | List the attributes that file search accepts | `GET /api/v1/attributes/getStandardFileSearchAttributes`, `GET /api/v1/files/SearchAttributes` | server spec only |
+| `synergy_search_files` | Search files by name and attribute filters | `POST /api/v1/files/search` | server spec only |
 | `synergy_download_file` | Save a file version to the download folder | `POST /api/v1/files/{id}/download` | yes |
-| `synergy_list_tasks` | List or search tasks for a job | `POST /api/v1/tasks/search` | yes |
+| `synergy_list_tasks` | List tasks for a job | `GET /api/v1/tasks/getTaskList` | yes |
 
 ### Phase 2: modify (only when `SYNERGY_ALLOW_MODIFY=true`)
 
-| Tool | Purpose | Route | Documented |
+Request bodies are taken from the server spec.
+
+| Tool | Purpose | Route | Body (spec model) |
 |---|---|---|---|
-| `synergy_upload_file` | Upload a new file or a new version; chunked above 1 MB | `POST /files/upload`, or `initiateChunkUpload` / `uploadChunk` / `finalizeChunkUpload` | yes |
-| `synergy_create_folder` | Create a folder | `POST /folders/create` | yes (body to confirm) |
-| `synergy_create_task` | Create a task | `POST /tasks` | yes |
-| `synergy_checkout_file` | Check out a file | `POST /files/{id}/checkout` | yes |
-| `synergy_checkin_file` | Check in with a new version | upload route with the check-in fields | partly |
-| `synergy_cancel_checkout` | Cancel a check-out | `POST /files/{id}/cancelCheckout` | yes (body to confirm) |
-| `synergy_delete_file` | Soft-delete a file | `POST /files/delete` | yes (body to confirm) |
-| `synergy_restore_file` | Restore a soft-deleted file | `POST /files/restore` | no |
-| `synergy_delete_task` | Delete a task | to confirm from the docs | yes |
+| `synergy_upload_file` | Upload a new file or a new version; chunked above 1 MB | `POST /files/upload`, or `initiateChunkUpload` / `uploadChunk/{session}/{n}` / `finalizeChunkUpload/{session}` | Multipart form: the file, plus `model` (`FileUploadModel`: operation, file name, ID, description, keep check-out, attributes) |
+| `synergy_create_folder` | Create a folder | `POST /folders/create` | `CreateFolderModel`: job ID, parent folder ID, folder name, inheritance flags |
+| `synergy_create_task` | Create a task | `POST /api/Tasks` | `TaskItemModel` |
+| `synergy_checkout_file` | Check out a file | `POST /files/{id}/checkout` | none |
+| `synergy_checkin_file` | Check in with a new version | upload route with a check-in `operation` | `FileUploadModel` |
+| `synergy_cancel_checkout` | Cancel a check-out | `POST /files/{id}/cancelCheckout` | none |
+| `synergy_delete_file` | Mark a file as deleted | `POST /files/delete` | `FileDeleteModel`: file ID, description |
+| `synergy_restore_file` | Restore a deleted file | `POST /files/restore` | `FileRestoreModel`: file ID, folder ID, description |
+| `synergy_delete_task` | Delete a task | `DELETE /tasks/{task_id}/{description}` | none |
+
+Still to confirm when phase 2 starts: the meaning of each `FileUploadModel.operation` value (0 to 9), which the spec lists without names.
 
 ### Phase 3: later
 
-Transmittals, issues, contacts, create a job, move and copy files, file history. Scoped in its own plan when phase 2 is done.
+Transmittals, issues, contacts, create a job, move and copy files, file history, and "files changed since a date" (`files/getChangedFiles`). Scoped in its own plan when phase 2 is done.
 
 ## 6. Steps
 
@@ -134,8 +138,8 @@ Planned in detail after phase 1 is accepted. All write testing runs only inside 
 
 | Item | Effect | Handling |
 |---|---|---|
-| File search body is not documented | Step 5 may take longer | Derive it from the web client scripts; confirm with a small read-only query |
-| Unofficial routes can change between versions | A tool could break after a server upgrade | Label them unofficial; fail with a clear message; all calls sit in `client/` |
+| File search is not on the help website | Resolved | The body is `FileSearchModel` in the server spec, confirmed by live searches |
+| Routes can change between server versions | A tool could break after a server upgrade | Fail with a clear message; all calls sit in `client/`; the server spec can be read to see what a version supports |
 | Error format, rate limits and page-size limit are not documented | Unknown failure shapes | Observe during the live checks and record in fixtures; keep the page cap low |
 | Tokens expire (set in days at creation) | The MCP stops working on expiry | Map 401 to a message that says the token may have expired |
 | A token acts as its user, with no finer scopes | The MCP can do whatever that user can | Modify tools unregistered by default; purge never exposed |

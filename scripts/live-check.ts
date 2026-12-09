@@ -14,6 +14,8 @@ await client.connect(new StdioClientTransport({ command: "node", args: ["dist/in
 
 interface Listing {
   id: string;
+  name: string;
+  values?: string[];
 }
 interface LiveResult {
   version: string;
@@ -26,6 +28,9 @@ interface LiveResult {
   sub_folders: Listing[];
   files: { total_items: number };
   standard: Listing[];
+  custom: Listing[];
+  attributes: unknown[];
+  change_attributes: unknown[];
   latest_version: number;
   saved_to: string;
 }
@@ -82,8 +87,33 @@ if (folderId) {
   }
 }
 
-const attributes = await call("synergy_list_file_search_attributes");
-console.log(`list_file_search_attributes: ${attributes.standard.length} standard`);
+const attributes = await call("synergy_list_file_search_attributes", { name: "" });
+console.log(`list_file_search_attributes: ${attributes.standard.length} standard, ${attributes.custom.length} custom`);
+
+// Custom attribute filter: try choice attributes until one finds files, then read attributes back from a file.
+// Names and values are not printed, because they are the server owner's data.
+const choiceAttributes = attributes.custom.filter((attribute) => attribute.values?.length).slice(0, 12);
+let matchedFileId: string | undefined;
+for (const [index, attribute] of choiceAttributes.entries()) {
+  const matched = await call("synergy_search_files", {
+    job_id: jobId,
+    page_size: 1,
+    filters: [{ attribute: attribute.name, value: attribute.values?.[0] }],
+  });
+  if (matched.total_items > 0) {
+    console.log(`search_files(custom choice attribute #${index + 1} = its first value): ${matched.total_items} files`);
+    matchedFileId = matched.items[0]?.id;
+    break;
+  }
+}
+if (matchedFileId) {
+  const details = await call("synergy_get_file", { file_id: matchedFileId });
+  console.log(
+    `get_file(${matchedFileId}): ${details.attributes.length} attributes, ${details.change_attributes.length} change attributes`,
+  );
+} else {
+  console.log(`search_files(custom choice attribute): no files matched in ${choiceAttributes.length} attributes tried`);
+}
 
 const tasksStarted = Date.now();
 const tasks = await call("synergy_list_tasks", { job_id: jobId, page_size: 5 });
