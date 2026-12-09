@@ -1,6 +1,9 @@
 <p align="center">
   <a href="https://geosynk.com.au/" target="_blank" rel="noopener noreferrer">
-    <img src="https://geosynk.com.au/images/logo/LOGO_MAIN1.svg" alt="Geosynk" width="380" />
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="assets/geosynk-logo-dark.svg" />
+      <img src="assets/geosynk-logo-light.svg" alt="Geosynk" width="380" />
+    </picture>
   </a>
 </p>
 
@@ -15,8 +18,7 @@ an AI client (Claude, Cursor, Copilot and others) can browse jobs and folders, s
 tasks. Anything that changes data is off until you turn it on.
 
 > **Status:** not yet published to npm. The read-only tools (phase 1) are built and checked against a 12d Synergy 5.1
-> server. The modify tools (phase 2) are built and checked the same way, except the two task tools
-(`synergy_create_task`, `synergy_delete_task`), which are unit-tested but **not yet run against a real server**.
+> server. The modify tools (phase 2) are built and checked the same way, inside a scratch folder.
 > See [implementation_plan.md](implementation_plan.md) and [walkthrough.md](walkthrough.md).
 
 - **Read-only by default:** modify tools do not exist for the AI client unless you set one flag.
@@ -125,7 +127,7 @@ read on your machine, so turn it on only for clients you trust.
 | Phase | Scope | State |
 |---|---|---|
 | 1 | Read-only tools: jobs, folders, files, file search, download, tasks | built, not released |
-| 2 | Modify tools behind the flag: upload, folders, tasks, check-out, delete and restore | built, not released; task tools not yet run on a real server |
+| 2 | Modify tools behind the flag: upload, folders, tasks, check-out, delete and restore | built, not released |
 | 3 | Transmittals, issues, contacts, create a job, move and copy files, file history | later |
 
 ---
@@ -138,7 +140,7 @@ read on your machine, so turn it on only for clients you trust.
 | `pnpm typecheck` / `pnpm lint` | Types; ESLint |
 | `pnpm test` | Unit tests (Vitest) on recorded responses |
 | `pnpm live-check` | Read-only check against a real server, using `SYNERGY_URL` and `SYNERGY_TOKEN` from `.env` |
-| `pnpm live-modify-check <folder-id>` | **Writes to the server**, only inside the scratch folder you name |
+| `pnpm live-modify-check <folder-id>` | **Writes to the server**, only inside the scratch folder you name; `--tasks <job-id> <task-type>` also creates and deletes one task |
 
 `.env` is git-ignored; never commit a token. Run `pnpm build` before `pnpm live-check`, which starts the built server
 the way an MCP client would and calls every read tool once. Pass a job ID to choose the job: `pnpm live-check 93_1`.

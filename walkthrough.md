@@ -130,10 +130,9 @@ to catch what recorded shapes cannot: the differences between the documentation 
 
 Tracks [issue #3](https://github.com/geosynk-lab/12dsynergy-mcp/issues/3).
 
-The seven file tools and `synergy_create_folder` were run against a real 12d Synergy 5.1 server, inside one scratch
-folder named by the server's owner. **`synergy_create_task` and `synergy_delete_task` have not been run on a real
-server**: a task belongs to a job, not a folder, and no scratch job was named. For those two the only evidence is unit
-tests on the exact request each sends.
+All nine tools were run against a real 12d Synergy 5.1 server. The seven file tools and `synergy_create_folder` ran
+inside one scratch folder named by the server's owner. A task belongs to a job, not a folder, so with the owner's
+agreement the two task tools created one task in the job and deleted it straight away.
 
 Nine tools, registered only when `SYNERGY_ALLOW_MODIFY=true`: `synergy_upload_file`, `synergy_checkout_file`,
 `synergy_checkin_file`, `synergy_cancel_checkout`, `synergy_delete_file`, `synergy_restore_file`,
@@ -177,6 +176,16 @@ The first run failed on 6 of 13 steps. What it showed, and what changed:
 | A second upload of the same name was accepted and became version 2, with `increase_version: false` | The server never refuses an existing name. The web client asks a naming service first and decides itself | The upload tool looks for the name in the folder first and refuses unless `new_version_if_exists` is true |
 | Upload returns only `true` | The route gives no file ID | The tool looks the file up afterwards and returns `file_id` and `version` |
 
+The task tools, run on their own (the job ID is replaced here):
+
+```
+$ pnpm live-modify-check <scratch-folder-id> --tasks <job-id> Generic --tasks-only
+      task <id>, listed: type Generic, state Not Started
+ok    create a task
+ok    delete the task: still listed: false
+live modify check passed
+```
+
 Also observed: delete and restore each add a version to the file (v3 → v4 → v5 above).
 
 Left on the server, all in the scratch folder: two test files marked deleted, and two empty sub-folders, since no tool
@@ -218,7 +227,6 @@ Three more choices limit damage when the flag is on:
 
 ### Not done, or different from the plan (phase 2)
 
-- **Task tools not run live**, as above. Treat `synergy_create_task` and `synergy_delete_task` as unproven.
 - **IDs from another server.** On a multi-server installation, an item that came from another server cannot be
   changed through this server; the server says so. This was not tested, as the test installation has one server.
 - **Chunked upload is not built.** The plan called for it above 1 MB; the web client uses the plain route for all
