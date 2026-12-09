@@ -1,6 +1,6 @@
 import type { SynergyHttp } from "./http.js";
 import { toEntityId } from "./ids.js";
-import type { TaskDto } from "./types.js";
+import type { EntityId, TaskDto } from "./types.js";
 
 // The server returns a job's whole task tree in one response, which can be many megabytes.
 const TASKS_TIMEOUT_MS = 180_000;
@@ -33,4 +33,56 @@ export async function getJobTasks(http: SynergyHttp, jobId: string, now: number 
   for (const task of tree) walk(task, undefined);
   perServer.set(key, { at: now, tasks });
   return tasks;
+}
+
+/** Forgets cached task lists, so the next listing shows a change just made. */
+function forgetTasks(http: SynergyHttp): void {
+  cache.delete(http);
+}
+
+export interface TaskTypeDto {
+  task_type_id: EntityId;
+  name: string;
+}
+
+export interface TaskStateDto {
+  id: EntityId;
+  name: string;
+  sort_order: number;
+}
+
+export function getTaskTypes(http: SynergyHttp): Promise<TaskTypeDto[]> {
+  return http.get<TaskTypeDto[]>("/api/v1/tasks/getTaskTypes", { get_attributes: false });
+}
+
+export function getInitialTaskStates(http: SynergyHttp, taskTypeId: string): Promise<TaskStateDto[]> {
+  return http.get<TaskStateDto[]>("/api/v1/tasks/getInitialTaskStates", { task_type_id: taskTypeId });
+}
+
+export interface NewTask {
+  jobId: string;
+  name: string;
+  description: string;
+  taskType: TaskTypeDto;
+  state: TaskStateDto;
+  parentTaskId?: string | undefined;
+}
+
+export async function createTask(http: SynergyHttp, task: NewTask): Promise<EntityId> {
+  const created = await http.post<EntityId>("/api/v1/tasks", {
+    name: task.name,
+    description: task.description,
+    project_id: toEntityId(task.jobId),
+    task_type_id: task.taskType.task_type_id,
+    task_state: { id: task.state.id, name: task.state.name },
+    parent_item_id: task.parentTaskId ? toEntityId(task.parentTaskId) : null,
+  });
+  forgetTasks(http);
+  return created;
+}
+
+export async function deleteTask(http: SynergyHttp, taskId: string, description: string): Promise<boolean> {
+  const deleted = await http.delete<boolean>("/api/v1/tasks", { task_id: toEntityId(taskId).IDString, description });
+  forgetTasks(http);
+  return deleted;
 }

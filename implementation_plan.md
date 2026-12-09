@@ -97,15 +97,17 @@ Request bodies are taken from the server spec.
 |---|---|---|---|
 | `synergy_upload_file` | Upload a new file or a new version; chunked above 1 MB | `POST /files/upload`, or `initiateChunkUpload` / `uploadChunk/{session}/{n}` / `finalizeChunkUpload/{session}` | Multipart form: the file, plus `model` (`FileUploadModel`: operation, file name, ID, description, keep check-out, attributes) |
 | `synergy_create_folder` | Create a folder | `POST /folders/create` | `CreateFolderModel`: job ID, parent folder ID, folder name, inheritance flags |
-| `synergy_create_task` | Create a task | `POST /api/Tasks` | `TaskItemModel` |
+| `synergy_create_task` | Create a task | `POST /api/v1/tasks` | `TaskItemModel` |
 | `synergy_checkout_file` | Check out a file | `POST /files/{id}/checkout` | none |
 | `synergy_checkin_file` | Check in with a new version | upload route with a check-in `operation` | `FileUploadModel` |
 | `synergy_cancel_checkout` | Cancel a check-out | `POST /files/{id}/cancelCheckout` | none |
 | `synergy_delete_file` | Mark a file as deleted | `POST /files/delete` | `FileDeleteModel`: file ID, description |
 | `synergy_restore_file` | Restore a deleted file | `POST /files/restore` | `FileRestoreModel`: file ID, folder ID, description |
-| `synergy_delete_task` | Delete a task | `DELETE /tasks/{task_id}/{description}` | none |
+| `synergy_delete_task` | Delete a task | `DELETE /api/v1/tasks?task_id=&description=` | none |
 
-Still to confirm when phase 2 starts: the meaning of each `FileUploadModel.operation` value (0 to 9), which the spec lists without names.
+The `FileUploadModel.operation` values come from the web client: 0 add file, 3 check in file. A new version of an existing name is an add with `increase_version: true`.
+
+As built, upload uses the plain multipart route only, with a 200 MB limit; the chunked routes are not used. The web client uploads the same way.
 
 ### Phase 3: later
 

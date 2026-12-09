@@ -1,5 +1,6 @@
 import type { SynergyHttp } from "./http.js";
-import type { FileDto, FolderItemsDto, Paged } from "./types.js";
+import { toEntityId } from "./ids.js";
+import type { EntityId, FileDto, FolderItemsDto, Paged } from "./types.js";
 
 export function getFolderItems(http: SynergyHttp, folderId: string): Promise<FolderItemsDto> {
   return http.get<FolderItemsDto>(`/api/v1/folders/${encodeURIComponent(folderId)}/items`);
@@ -19,5 +20,26 @@ export function getFolderFiles(http: SynergyHttp, folderId: string, query: Folde
     page_size: query.pageSize,
     filter: query.filter ?? "",
     show_deleted_files: query.includeDeleted,
+  });
+}
+
+export interface NewFolder {
+  jobId: string;
+  /** Omit to create the folder at the top level of the job. */
+  parentFolderId?: string | undefined;
+  name: string;
+}
+
+/** Creates a folder that inherits its parent's permissions, attributes and naming rules. */
+export function createFolder(http: SynergyHttp, folder: NewFolder): Promise<EntityId> {
+  return http.post<EntityId>("/api/v1/folders/create", {
+    job_id: toEntityId(folder.jobId),
+    parent_folder_id: folder.parentFolderId ? toEntityId(folder.parentFolderId) : null,
+    folder_name: folder.name,
+    inherit_permission: true,
+    inherit_file_change_attributes: true,
+    inherit_naming_rules: true,
+    managed_folder: false,
+    allowed_file_types: [],
   });
 }

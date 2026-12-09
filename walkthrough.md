@@ -1,9 +1,12 @@
-# Walkthrough: Phase 1 (read-only tools)
+# Walkthrough
 
-Tracks [issue #1](https://github.com/geosynk-lab/12dsynergy-mcp/issues/1). Evidence below is raw command output from
-2026-12-10, run against a 12d Synergy 5.1.7.956 test server.
+Evidence below is raw command output from 2026-12-10. Live checks ran against a 12d Synergy 5.1.7.956 test server.
 
-## What was built
+## Phase 1 (read-only tools)
+
+Tracks [issue #1](https://github.com/geosynk-lab/12dsynergy-mcp/issues/1).
+
+### What was built
 
 Nine tools, none of which can change the 12d Synergy server:
 
@@ -123,7 +126,70 @@ an actual MCP client, and call tools the way a model would. So they check the in
 server and the text the model receives, with no network. The live check then runs the same tools against a real server
 to catch what recorded shapes cannot: the differences between the documentation and the server.
 
-## Not done, or different from the plan
+## Phase 2 (modify tools)
+
+Tracks [issue #3](https://github.com/geosynk-lab/12dsynergy-mcp/issues/3).
+
+**None of these tools has been run against a real server.** No scratch job was named for write testing, so the only
+evidence is unit tests that check the exact request each tool sends. The requests were built from the server spec and
+from how the web client makes the same calls.
+
+Nine tools, registered only when `SYNERGY_ALLOW_MODIFY=true`: `synergy_upload_file`, `synergy_checkout_file`,
+`synergy_checkin_file`, `synergy_cancel_checkout`, `synergy_delete_file`, `synergy_restore_file`,
+`synergy_create_folder`, `synergy_create_task`, `synergy_delete_task`.
+
+```
+$ pnpm test
+ Test Files  5 passed (5)
+      Tests  59 passed (59)
+```
+
+Starting the built server and listing its tools, with no tool calls:
+
+```
+SYNERGY_ALLOW_MODIFY=false: 9 tools, 0 modify tools
+SYNERGY_ALLOW_MODIFY=true: 18 tools, 9 modify tools
+```
+
+### How the write requests were worked out
+
+| Action | Source | Request |
+|---|---|---|
+| Upload | Web client upload code; spec `FileUploadModel` | Multipart form: `file`, and `model` as JSON with `operation: 0`, `id` = the folder, `file_name`, `description`, `increase_version` |
+| Check in | Web client check-in dialog | Same route, `operation: 3`, `id` = the file, `keep_check_out` |
+| Check out, cancel | Spec and web client | `POST files/{id}/checkout`, `POST files/{id}/cancelCheckout`, no body |
+| Delete, restore | Spec `FileDeleteModel`, `FileRestoreModel` | `id`, `description`; restore also needs `folder_id`, read from the file record |
+| Create folder | Spec `CreateFolderModel` | Job, parent folder, name, inheritance flags all on |
+| Create task | Help website example; task types and initial states read live | Name, description, job, task type, first initial state |
+| Delete task | Web client | `DELETE tasks?task_id=&description=` |
+
+### Methodology: the flag
+
+`registerTools` registers the read tools, then returns early unless `allowModify` is true. The modify tools are never
+handed to the MCP server object, so they are missing from the tool list the client receives, and a call to one is
+rejected by the MCP library as an unknown tool before any of this project's code runs. A unit test checks both: the
+names are absent, and a direct call makes no request to the server.
+
+Three more choices limit damage when the flag is on:
+
+- **No purge.** No code path calls the purge route; a test asserts that no tool name or request mentions it.
+- **Deletes are described.** Each delete needs a reason, which the server records, and the file delete result names
+  the tool that undoes it.
+- **Uploads are checked locally first.** The path must be absolute, exist, be a regular file and be under 200 MB
+  before any request is made.
+
+### Not done, or different from the plan (phase 2)
+
+- **No live verification**, as above. Until a write is tried on a real server, treat every modify tool as unproven.
+- **Chunked upload is not built.** The plan called for it above 1 MB; the web client uses the plain route for all
+  files, so this does the same, with a 200 MB limit.
+- **Task delete has no undo here.** The plan assumed delete and restore for files only; tasks have no restore tool.
+- **Task creation covers the basics only:** no assignee, due date, priority or custom task attributes.
+- **No attributes on upload.** Folders that require file attributes or change attributes will probably refuse the
+  upload; the tool cannot set them yet.
+- **Workflow prompts are not handled.** Where a folder's workflow asks for extra data on a change, the request omits it.
+
+## Not done, or different from the plan (phase 1)
 
 - **Custom attribute filters:** checked live for a standard attribute (`Version`) and one custom choice attribute.
   Text, date, yes/no and contact attributes use the same mechanism but were not run.
