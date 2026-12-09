@@ -249,7 +249,7 @@ Eight read tools: `synergy_get_job`, `synergy_get_file_history`, `synergy_list_c
 ```
 $ pnpm test
  Test Files  6 passed (6)
-      Tests  77 passed (77)
+      Tests  78 passed (78)
 ```
 
 ### Live check, read-only (new lines only)
@@ -281,6 +281,20 @@ live modify check passed
 
 All 21 steps of that run passed, the 13 from phase 2 included.
 
+### Live check, create job
+
+One sub-job was created under the test job, with the server owner's agreement; the owner removes it by hand, since
+the API has no route that deletes a job.
+
+```
+unknown choice refused: true
+created <job-id> mcp-live-check-<stamp>
+get_job: mcp-live-check-<stamp> | parent <parent-job-id> | attributes 4
+listed under parent: true
+```
+
+The first attempt failed with "Job Type is required but not defined!".
+
 ### What the server taught us (phase 3)
 
 | Seen | What it means | Handling |
@@ -288,6 +302,7 @@ All 21 steps of that run passed, the 13 from phase 2 included.
 | `GET files/getChangedFiles` answered "Object reference not set" for every spelling of the query string in the spec | The route reads its parameters from a JSON **body on a GET** | `fetch` refuses a body on GET, so `SynergyHttp.getWithBody` sends this one call through Node's own HTTP client |
 | Contact search returned 623 contacts in one reply | The route has no paging | Paged locally, like the task list |
 | A copy starts at version 1 with a "copied" entry; rename and move each add a version | The copy does not carry the source's history | Stated in the copy tool's description ("as a new file") |
+| Create job with an empty attribute list: "Job Type is required but not defined!" | A job must carry the server's system job attributes; the web client loads them with their initial values and sends them all | The tool reads `Attributes/getSystemJobAttributes`, applies the values given by name, keeps initial values for the rest, and names any required attribute left empty |
 | "Issues" and "transmittals" are one area of the API (`issued-files`) | An issue is a release of an issued file set; the transmittal is its cover document | Three tools: list sets, describe a set or issue, download |
 
 ### Methodology: a GET with a body
@@ -302,9 +317,8 @@ takes a second, narrow sender used by `getWithBody` only; both senders share the
 
 - **Issued file set tools not run on real data.** The test job has no issued file sets: listing returned 0 sets, so
   `synergy_get_issued_file_set` and `synergy_download_issue` are checked by unit tests against the spec's models only.
-- **`synergy_create_job` not run live.** The spec has no route that deletes a job, and no parent job was named for a
-  leftover test job. Its request follows the spec's `JobCreateModel` and the web client's defaults.
-- **No job attributes, categories or templates on create**; a server that requires job attributes will refuse it.
+- **Create job covers system job attributes only.** No categories, templates or cover image, and an address-type
+  attribute can only keep its initial value.
 - **Left out on purpose:** issuing a file set (it emails contacts), editing contacts, companies and contact lists,
   editing issued file sets, batch move and copy, rolling a file back to an old version.
 - **Left in the scratch folder by the live run:** three more test files marked deleted and two more sub-folders.

@@ -115,7 +115,7 @@ As built, upload uses the plain multipart route only, with a 200 MB limit; the c
 
 Status: approved and built. Routes and models are from the server spec.
 
-As built: `synergy_list_changed_files` works, but the server reads that route's parameters from the JSON body of a GET, which `fetch` cannot send, so `client/http.ts` has a second sender for it. The issued file set tools and `synergy_create_job` are unit-tested only: the test job has no issued file sets, and no parent job was named for a test job.
+As built: `synergy_list_changed_files` works, but the server reads that route's parameters from the JSON body of a GET, which `fetch` cannot send, so `client/http.ts` has a second sender for it. `synergy_create_job` sends the server's system job attributes, because the server refuses a job without its required ones. Two issued file set tools are unit-tested only: the test job has no issued file sets.
 
 In 12d Synergy, "issues" and "transmittals" are one area: an issued file set is a list of files, each issue of it is a dated release, and a transmittal is the cover document of an issue.
 

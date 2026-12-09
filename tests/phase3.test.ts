@@ -365,22 +365,73 @@ describe("move, copy and rename", () => {
 });
 
 describe("synergy_create_job", () => {
-  it("creates a sub-job that inherits from its parent", async () => {
-    const { call, calls } = await connectTestClient({ "POST /api/v1/jobs/create": { json: id("120_1") } }, on);
+  const jobType = {
+    attribute_id: id("11_1"),
+    type: 4,
+    name: "Job Type",
+    display_name: "Job Type",
+    optional: false,
+    value: { _value: "Tender", enum_id: id("7_1"), value_id: id("1_1") },
+    enum_items: [
+      { value: "Tender", display_name: "Tender", enum_id: id("7_1") },
+      { value: "Design", display_name: "Design", enum_id: id("7_1") },
+    ],
+  };
+  const client_ = {
+    attribute_id: id("12_1"),
+    type: 0,
+    name: "Client",
+    display_name: null,
+    optional: true,
+    value: null,
+    enum_items: [],
+  };
+  const routes = (attributes: unknown[]) => ({
+    "GET /api/v1/Attributes/getSystemJobAttributes": { json: attributes },
+    "POST /api/v1/jobs/create": { json: id("120_1") },
+  });
+  const posted = (calls: { method: string; body: unknown }[]) =>
+    calls.find((c) => c.method === "POST")?.body as { Attributes: unknown[]; ParentJobId: unknown };
+
+  it("creates a sub-job that inherits from its parent, with the server's initial attribute values", async () => {
+    const { call, calls } = await connectTestClient(routes([jobType, client_]), on);
     const result = await call("synergy_create_job", { name: "Stage 2", parent_job_id: "93_1" });
-    expect(calls.find((c) => c.method === "POST")?.body).toMatchObject({
+    expect(posted(calls)).toMatchObject({
       JobName: "Stage 2",
       JobDescription: "",
       ParentJobId: { IDString: "93_1", _server_guid: TEST_SERVER_GUID },
       InheritsPermissions: true,
       InheritsFileNamingRules: true,
+      Attributes: [
+        { attribute_id: id("11_1"), type: 4, value: jobType.value },
+        { attribute_id: id("12_1"), type: 0, value: null },
+      ],
     });
     expect(result.data).toEqual({ created: true, job_id: "120_1", name: "Stage 2", parent_job_id: "93_1" });
   });
 
-  it("creates a top-level job when no parent is given", async () => {
-    const { call, calls } = await connectTestClient({ "POST /api/v1/jobs/create": { json: id("121_1") } }, on);
-    await call("synergy_create_job", { name: "New client" });
-    expect(calls.find((c) => c.method === "POST")?.body).toMatchObject({ ParentJobId: null });
+  it("sets a choice by its record and a text attribute by its text; no parent means top level", async () => {
+    const { call, calls } = await connectTestClient(routes([jobType, client_]), on);
+    await call("synergy_create_job", { name: "New client", attributes: { "job type": "design", Client: "Acme" } });
+    expect(posted(calls).ParentJobId).toBeNull();
+    expect(posted(calls).Attributes).toEqual([
+      { attribute_id: id("11_1"), type: 4, value: { _value: "Design", enum_id: id("7_1") } },
+      { attribute_id: id("12_1"), type: 0, value: { _value: "Acme" } },
+    ]);
+  });
+
+  it("names what is wrong with the attributes and creates nothing", async () => {
+    const required = { ...jobType, value: null };
+    const { call, calls } = await connectTestClient(routes([required, client_]), on);
+    expect((await call("synergy_create_job", { name: "x" })).text).toBe(
+      'The job attribute "Job Type" is required. Give it in attributes. Allowed values: Tender, Design.',
+    );
+    expect((await call("synergy_create_job", { name: "x", attributes: { "Job Type": "Build" } })).text).toMatch(
+      /"Build" is not a value of the job attribute "Job Type". Allowed values: Tender, Design/,
+    );
+    expect((await call("synergy_create_job", { name: "x", attributes: { Region: "North" } })).text).toMatch(
+      /No job attribute is named "Region". Job attributes: Job Type, Client/,
+    );
+    expect(calls.some((c) => c.method === "POST")).toBe(false);
   });
 });

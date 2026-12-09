@@ -18,7 +18,8 @@ an AI client (Claude, Cursor, Copilot and others) can browse jobs and folders, s
 tasks, contacts and issued file sets. Anything that changes data is off until you turn it on.
 
 > **Status:** not yet published to npm. All three phases are built and checked against a 12d Synergy 5.1 server,
-> except the issued file set tools and `synergy_create_job`, which are unit-tested only.
+> except two issued file set tools (`synergy_get_issued_file_set`, `synergy_download_issue`), which are unit-tested
+> only.
 > See [implementation_plan.md](implementation_plan.md) and [walkthrough.md](walkthrough.md).
 
 - **Read-only by default:** modify tools do not exist for the AI client unless you set one flag.
@@ -116,7 +117,7 @@ them, file search among them, are not described on the 12d Synergy help website.
 | `synergy_delete_file` / `synergy_restore_file` | Marks a file as deleted, or restores a deleted one |
 | `synergy_delete_task` | Deletes a task; there is no restore tool for tasks |
 | `synergy_move_file` / `synergy_copy_file` / `synergy_rename_file` | Moves, copies or renames a file; refused when the name is taken |
-| `synergy_create_job` | Creates a job or sub-job; there is no tool that deletes a job |
+| `synergy_create_job` | Creates a job or sub-job, with job attribute values; there is no tool that deletes a job |
 
 Uploading a name that already exists in the folder is refused unless you ask for a new version. Uploads are limited to
 200 MB per file, and every upload, check-in, delete and restore needs a change description,
