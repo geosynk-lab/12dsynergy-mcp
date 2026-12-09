@@ -1,0 +1,145 @@
+import type { SynergyHttp } from "./http.js";
+import { toEntityId } from "./ids.js";
+import type { EnumItemDto, FileDto, Paged, SearchAttributeDto } from "./types.js";
+
+const DOWNLOAD_TIMEOUT_MS = 10 * 60_000;
+
+export function getFile(http: SynergyHttp, fileId: string): Promise<FileDto> {
+  return http.get<FileDto>(`/api/v1/files/${encodeURIComponent(fileId)}`, { retrieve_attributes: true });
+}
+
+/** Returns the response whose body is the file's bytes. The API uses POST for downloads. */
+export function downloadFile(http: SynergyHttp, fileId: string, version: number): Promise<Response> {
+  return http.raw(
+    "POST",
+    `/api/v1/files/${encodeURIComponent(fileId)}/download`,
+    { version, with_references: false },
+    undefined,
+    DOWNLOAD_TIMEOUT_MS,
+  );
+}
+
+// File search can take tens of seconds on a large job.
+const SEARCH_TIMEOUT_MS = 120_000;
+
+/** Values of the server's search operation enum. */
+export const SEARCH_OPERATORS = {
+  "=": 0,
+  "<": 1,
+  "<=": 2,
+  ">": 3,
+  ">=": 4,
+  "!=": 5,
+  starts_with: 7,
+  ends_with: 8,
+  contains: 9,
+  not_contains: 10,
+} as const;
+export type SearchOperator = keyof typeof SEARCH_OPERATORS;
+
+/** Values of the server's "limit search to" enum. */
+const SCOPE = { job: 1, jobRecursive: 2, folder: 3, folderRecursive: 4 } as const;
+
+export interface FileSearchFilter {
+  attribute: string;
+  operator: SearchOperator;
+  value: string | number | boolean;
+}
+
+export interface FileSearch {
+  scope: "job" | "folder";
+  scopeId: string;
+  recursive: boolean;
+  fileName?: string | undefined;
+  contents?: string | undefined;
+  filters: FileSearchFilter[];
+  includeDeleted: boolean;
+  page: number;
+  pageSize: number;
+}
+
+/** The server's numeric codes for the two kinds of file attribute. */
+const ATTRIBUTE_CONTEXT = { file: 8, fileChange: 16 } as const;
+
+/** The standard attributes that file search accepts (date added, version, checked out, ...). */
+export function getStandardFileSearchAttributes(http: SynergyHttp): Promise<SearchAttributeDto[]> {
+  return http.get<SearchAttributeDto[]>("/api/v1/attributes/getStandardFileSearchAttributes");
+}
+
+/** Custom file attributes and file change attributes whose name starts with `name` (all of them when empty). */
+export async function findCustomSearchAttributes(http: SynergyHttp, name: string): Promise<SearchAttributeDto[]> {
+  const lookups = Object.values(ATTRIBUTE_CONTEXT).map((context) =>
+    http.get<SearchAttributeDto[] | null>("/api/v1/files/SearchAttributes", { name, context }),
+  );
+  return (await Promise.all(lookups)).flatMap((found) => found ?? []);
+}
+
+export function enumItemsOf(attribute: SearchAttributeDto): EnumItemDto[] {
+  const direct = attribute.Attribute.EnumItems ?? [];
+  return direct.length > 0 ? direct : (attribute.Attribute.Info?.enum_items ?? []);
+}
+
+const sameName = (a: string | null | undefined, b: string) => (a ?? "").trim().toLowerCase() === b.trim().toLowerCase();
+
+/** A choice attribute is searched by its choice record, not by the choice's text. */
+function resolveValue(definition: SearchAttributeDto, filter: FileSearchFilter): unknown {
+  const choices = enumItemsOf(definition);
+  if (choices.length === 0 || typeof filter.value !== "string") return filter.value;
+  const wanted = filter.value;
+  const choice = choices.find((item) => sameName(item.value, wanted) || sameName(item.display_name, wanted));
+  if (!choice) {
+    const allowed = choices.map((item) => item.display_name ?? item.value).join(", ");
+    throw new Error(`"${wanted}" is not a value of the attribute "${filter.attribute}". Allowed values: ${allowed}.`);
+  }
+  return choice;
+}
+
+async function resolveFilter(http: SynergyHttp, standard: SearchAttributeDto[], filter: FileSearchFilter) {
+  const matches = (attribute: SearchAttributeDto) =>
+    sameName(attribute.Name, filter.attribute) ||
+    sameName(attribute.Attribute.DisplayName, filter.attribute) ||
+    sameName(attribute.Attribute.Name, filter.attribute);
+  const definition = standard.find(matches) ?? (await findCustomSearchAttributes(http, filter.attribute)).find(matches);
+  if (!definition) {
+    throw new Error(
+      `No searchable attribute is named "${filter.attribute}". Use synergy_list_file_search_attributes to see the names.`,
+    );
+  }
+  return {
+    ...definition,
+    Value: resolveValue(definition, filter),
+    Operation: SEARCH_OPERATORS[filter.operator],
+    OperationName: filter.operator,
+  };
+}
+
+/** Searches files within one job or one folder. */
+export async function searchFiles(http: SynergyHttp, search: FileSearch): Promise<Paged<FileDto>> {
+  const standard = search.filters.length > 0 ? await getStandardFileSearchAttributes(http) : [];
+  const attributes = await Promise.all(search.filters.map((filter) => resolveFilter(http, standard, filter)));
+  const limit =
+    search.scope === "job"
+      ? search.recursive
+        ? SCOPE.jobRecursive
+        : SCOPE.job
+      : search.recursive
+        ? SCOPE.folderRecursive
+        : SCOPE.folder;
+  const response = await http.raw(
+    "POST",
+    "/api/v1/files/search",
+    undefined,
+    {
+      Page: search.page,
+      PageSize: search.pageSize,
+      FileName: search.fileName ?? "",
+      Contents: search.contents ?? "",
+      Attributes: attributes,
+      LimitSearchTo: limit,
+      LimitID: toEntityId(search.scopeId),
+      ShowDeletedFiles: search.includeDeleted,
+    },
+    SEARCH_TIMEOUT_MS,
+  );
+  return (await response.json()) as Paged<FileDto>;
+}
