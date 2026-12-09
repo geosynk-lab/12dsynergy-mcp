@@ -1,5 +1,6 @@
 import type { SynergyHttp } from "./http.js";
 import { toEntityId } from "./ids.js";
+import { toWritableEntityId } from "./server.js";
 import type { EnumItemDto, FileDto, Paged, SearchAttributeDto } from "./types.js";
 
 const DOWNLOAD_TIMEOUT_MS = 10 * 60_000;
@@ -163,19 +164,19 @@ export function cancelCheckout(http: SynergyHttp, fileId: string): Promise<boole
 }
 
 /** Marks a file as deleted. It stays on the server and can be restored. */
-export function deleteFile(http: SynergyHttp, fileId: string, description: string): Promise<boolean> {
-  return http.post<boolean>("/api/v1/files/delete", { id: toEntityId(fileId), description });
+export async function deleteFile(http: SynergyHttp, fileId: string, description: string): Promise<boolean> {
+  return http.post<boolean>("/api/v1/files/delete", { id: await toWritableEntityId(http, fileId), description });
 }
 
-export function restoreFile(
+export async function restoreFile(
   http: SynergyHttp,
   fileId: string,
   folderId: string,
   description: string,
 ): Promise<boolean> {
   return http.post<boolean>("/api/v1/files/restore", {
-    id: toEntityId(fileId),
-    folder_id: toEntityId(folderId),
+    id: await toWritableEntityId(http, fileId),
+    folder_id: await toWritableEntityId(http, folderId),
     description,
   });
 }
@@ -203,7 +204,7 @@ function upload(http: SynergyHttp, upload: Upload, model: Record<string, unknown
 }
 
 /** Adds a file to a folder. With `newVersionIfExists`, a file of the same name gets a new version instead. */
-export function addFile(
+export async function addFile(
   http: SynergyHttp,
   folderId: string,
   file: Upload,
@@ -211,14 +212,14 @@ export function addFile(
 ): Promise<boolean> {
   return upload(http, file, {
     operation: UPLOAD_OPERATION.addFile,
-    id: toEntityId(folderId),
+    id: await toWritableEntityId(http, folderId),
     keep_check_out: false,
     increase_version: newVersionIfExists,
   });
 }
 
 /** Checks in new content for a file that is checked out. */
-export function checkInFile(
+export async function checkInFile(
   http: SynergyHttp,
   fileId: string,
   file: Upload,
@@ -226,7 +227,7 @@ export function checkInFile(
 ): Promise<boolean> {
   return upload(http, file, {
     operation: UPLOAD_OPERATION.checkInFile,
-    id: toEntityId(fileId),
+    id: await toWritableEntityId(http, fileId),
     keep_check_out: keepCheckedOut,
   });
 }

@@ -2,7 +2,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { connectTestClient, id } from "./helpers.js";
+import { connectTestClient, id, page, TEST_SERVER_GUID } from "./helpers.js";
 
 const MODIFY_TOOLS = [
   "synergy_cancel_checkout",
@@ -32,6 +32,8 @@ const fileRecord = {
 };
 
 const on = { allowModify: true };
+const emptyFolder = { "GET /api/v1/folders/500_1/files": { json: page([]) } };
+const uploadRoutes = { ...emptyFolder, "POST /api/v1/files/upload": { json: true } };
 let dir = "";
 let localFile = "";
 
@@ -81,27 +83,51 @@ describe("the modify flag", () => {
 
 describe("synergy_upload_file", () => {
   it("sends the file and an add-file model for the folder", async () => {
-    const { call, calls } = await connectTestClient({ "POST /api/v1/files/upload": { json: true } }, on);
+    const { call, calls } = await connectTestClient(uploadRoutes, on);
     const result = await call("synergy_upload_file", {
       folder_id: "500_1",
       local_path: localFile,
       description: "First issue",
     });
     expect(result.data).toEqual({ uploaded: true, folder_id: "500_1", file_name: "local name.pdf", bytes: 11 });
-    expect(calls[0]?.form).toMatchObject({ fileName: "local name.pdf", fileText: "new content" });
-    expect(calls[0]?.form?.model).toMatchObject({
+    const upload = calls.find((c) => c.form);
+    expect(upload?.form).toMatchObject({ fileName: "local name.pdf", fileText: "new content" });
+    expect(upload?.form?.model).toMatchObject({
       operation: 0,
-      id: { _id: 500, _server_id: 1, IDString: "500_1" },
+      id: { _id: 500, _server_id: 1, _server_guid: TEST_SERVER_GUID, IDString: "500_1" },
       file_name: "local name.pdf",
       description: "First issue",
       keep_check_out: false,
       increase_version: false,
     });
-    expect(calls[0]?.headers["Content-Type"]).toBeUndefined(); // fetch must set the multipart boundary itself
+    expect(upload?.headers["Content-Type"]).toBeUndefined(); // fetch must set the multipart boundary itself
   });
 
-  it("can rename the file and add a version when the name exists", async () => {
-    const { call, calls } = await connectTestClient({ "POST /api/v1/files/upload": { json: true } }, on);
+  it("refuses a name that exists, unless a new version is asked for", async () => {
+    const taken = { ...uploadRoutes, "GET /api/v1/folders/500_1/files": { json: page([fileRecord]) } };
+    const { call, calls } = await connectTestClient(taken, on);
+    const args = { folder_id: "500_1", local_path: localFile, file_name: "PLAN.pdf", description: "Rev B" };
+    const refused = await call("synergy_upload_file", args);
+    expect(refused.text).toMatch(/already exists in this folder \(file 900_1, version 2\)/);
+    expect(calls.some((c) => c.form)).toBe(false);
+
+    const versioned = await call("synergy_upload_file", { ...args, new_version_if_exists: true });
+    expect(versioned.data).toMatchObject({ uploaded: true, file_id: "900_1" });
+    expect(calls.find((c) => c.form)?.form?.model).toMatchObject({ file_name: "PLAN.pdf", increase_version: true });
+  });
+
+  it("sends an ID from another server without this server's GUID", async () => {
+    const routes = {
+      "GET /api/v1/folders/500_2/files": { json: page([]) },
+      "POST /api/v1/files/upload": { json: true },
+    };
+    const { call, calls } = await connectTestClient(routes, on);
+    await call("synergy_upload_file", { folder_id: "500_2", local_path: localFile, description: "x" });
+    expect(calls.find((c) => c.form)?.form?.model.id).toEqual({ _id: 500, _server_id: 2, IDString: "500_2" });
+  });
+
+  it("can rename the file", async () => {
+    const { call, calls } = await connectTestClient(uploadRoutes, on);
     await call("synergy_upload_file", {
       folder_id: "500_1",
       local_path: localFile,
@@ -109,7 +135,7 @@ describe("synergy_upload_file", () => {
       description: "Rev B",
       new_version_if_exists: true,
     });
-    expect(calls[0]?.form?.model).toMatchObject({ file_name: "plan.pdf", increase_version: true });
+    expect(calls.find((c) => c.form)?.form?.model).toMatchObject({ file_name: "plan.pdf", increase_version: true });
   });
 
   it("refuses a relative path, a missing file and a folder without contacting the server", async () => {
@@ -133,7 +159,7 @@ describe("synergy_upload_file", () => {
   });
 
   it("reports a refusal when the server answers false", async () => {
-    const { call } = await connectTestClient({ "POST /api/v1/files/upload": { json: false } }, on);
+    const { call } = await connectTestClient({ ...emptyFolder, "POST /api/v1/files/upload": { json: false } }, on);
     const result = await call("synergy_upload_file", { folder_id: "500_1", local_path: localFile, description: "x" });
     expect(result.isError).toBe(true);
     expect(result.text).toMatch(/did not accept the upload/);
@@ -195,7 +221,7 @@ describe("delete and restore", () => {
     const { call, calls } = await connectTestClient(routes, on);
     const result = await call("synergy_delete_file", { file_id: "900_1", description: "Superseded" });
     expect(calls.find((c) => c.method === "POST")?.body).toEqual({
-      id: { _id: 900, _server_id: 1, IDString: "900_1" },
+      id: { _id: 900, _server_id: 1, _server_guid: TEST_SERVER_GUID, IDString: "900_1" },
       description: "Superseded",
     });
     expect(result.data).toMatchObject({ deleted: true, file_name: "plan.pdf", undo: "synergy_restore_file" });
@@ -242,7 +268,10 @@ describe("synergy_create_folder", () => {
   it("creates a top-level folder from a job ID alone, and needs one of the two", async () => {
     const { call, calls } = await connectTestClient({ "POST /api/v1/folders/create": { json: id("778_1") } }, on);
     await call("synergy_create_folder", { name: "Top", job_id: "93_1" });
-    expect(calls[0]?.body).toMatchObject({ job_id: { IDString: "93_1" }, parent_folder_id: null });
+    expect(calls.find((c) => c.method === "POST")?.body).toMatchObject({
+      job_id: { IDString: "93_1" },
+      parent_folder_id: null,
+    });
     expect((await call("synergy_create_folder", { name: "Nowhere" })).text).toMatch(/parent_folder_id, or job_id/);
   });
 });
@@ -273,7 +302,7 @@ describe("tasks", () => {
     expect(calls.find((c) => c.method === "POST")?.body).toEqual({
       name: "Confirm levels",
       description: "",
-      project_id: { _id: 93, _server_id: 1, IDString: "93_1" },
+      project_id: { _id: 93, _server_id: 1, _server_guid: TEST_SERVER_GUID, IDString: "93_1" },
       task_type_id: id("3_1"),
       task_state: { id: id("20_1"), name: "New" },
       parent_item_id: null,

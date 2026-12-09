@@ -24,6 +24,7 @@
     "lint": "eslint .",
     "test": "vitest run",
     "live-check": "node --env-file=.env --import tsx scripts/live-check.ts",
+    "live-modify-check": "node --env-file=.env --import tsx scripts/live-modify-check.ts",
     "prepack": "tsup"
   },
   "dependencies": {

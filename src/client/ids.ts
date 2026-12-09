@@ -2,6 +2,7 @@
 export interface EntityIdBody {
   _id: number;
   _server_id: number;
+  _server_guid?: string;
   IDString: string;
 }
 

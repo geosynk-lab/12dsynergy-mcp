@@ -107,6 +107,8 @@ Request bodies are taken from the server spec.
 
 The `FileUploadModel.operation` values come from the web client: 0 add file, 3 check in file. A new version of an existing name is an add with `increase_version: true`.
 
+Found on the real server: IDs in write requests must carry `_server_guid` (from `GET /api/server/getServerId`), and the server adds a version to an existing name whatever `increase_version` says, so the tool checks the folder first.
+
 As built, upload uses the plain multipart route only, with a 200 MB limit; the chunked routes are not used. The web client uploads the same way.
 
 ### Phase 3: later

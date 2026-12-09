@@ -130,9 +130,10 @@ to catch what recorded shapes cannot: the differences between the documentation 
 
 Tracks [issue #3](https://github.com/geosynk-lab/12dsynergy-mcp/issues/3).
 
-**None of these tools has been run against a real server.** No scratch job was named for write testing, so the only
-evidence is unit tests that check the exact request each tool sends. The requests were built from the server spec and
-from how the web client makes the same calls.
+The seven file tools and `synergy_create_folder` were run against a real 12d Synergy 5.1 server, inside one scratch
+folder named by the server's owner. **`synergy_create_task` and `synergy_delete_task` have not been run on a real
+server**: a task belongs to a job, not a folder, and no scratch job was named. For those two the only evidence is unit
+tests on the exact request each sends.
 
 Nine tools, registered only when `SYNERGY_ALLOW_MODIFY=true`: `synergy_upload_file`, `synergy_checkout_file`,
 `synergy_checkin_file`, `synergy_cancel_checkout`, `synergy_delete_file`, `synergy_restore_file`,
@@ -141,8 +142,45 @@ Nine tools, registered only when `SYNERGY_ALLOW_MODIFY=true`: `synergy_upload_fi
 ```
 $ pnpm test
  Test Files  5 passed (5)
-      Tests  59 passed (59)
+      Tests  61 passed (61)
 ```
+
+### Live check (writes, real server, scratch folder only)
+
+`pnpm live-modify-check <folder-id>` starts the built server with the flag on and works only inside the folder given.
+File names are the script's own; the folder ID is replaced here.
+
+```
+$ pnpm live-modify-check <scratch-folder-id>
+ok    list the scratch folder: 1 sub-folders, 1 files
+ok    upload a new file: v1, checked out false, state None
+ok    upload the same name again is refused: refused with ""mcp-live-check-<stamp>.txt" already exists in this folder (file <id>, version 1). Set new_version_if_exists to add a new version, or give another file_name."
+ok    upload the same name as a new version: v2, checked out false, state None
+ok    get the file: v2, checked out false, state None
+ok    check out: v2, checked out true, state None
+ok    check in: v3, checked out false, state None
+ok    check out, then cancel: v3, checked out true, state None -> v3, checked out false, state None
+ok    download the latest version: v3 contains "version 3"
+ok    delete: plain listing: not listed; with deleted: v4, checked out false, state Deleted
+ok    restore: v5, checked out false, state None
+ok    delete again, to leave the folder clean: not listed
+ok    create a sub-folder: <id>, listed in parent: true
+skip  tasks (no --tasks <job-id> given)
+live modify check passed
+```
+
+The first run failed on 6 of 13 steps. What it showed, and what changed:
+
+| Seen on the first run | Cause | Change |
+|---|---|---|
+| Check-in and delete: "You can not ... a file that has been synchronized from another server!" | Routes that change data compare the `_server_guid` inside the ID object with the server's own. Read routes do not, which is why phase 1 never needed it | IDs in write requests now carry the GUID from `GET /api/server/getServerId`, fetched once |
+| A second upload of the same name was accepted and became version 2, with `increase_version: false` | The server never refuses an existing name. The web client asks a naming service first and decides itself | The upload tool looks for the name in the folder first and refuses unless `new_version_if_exists` is true |
+| Upload returns only `true` | The route gives no file ID | The tool looks the file up afterwards and returns `file_id` and `version` |
+
+Also observed: delete and restore each add a version to the file (v3 → v4 → v5 above).
+
+Left on the server, all in the scratch folder: two test files marked deleted, and two empty sub-folders, since no tool
+removes a folder.
 
 Starting the built server and listing its tools, with no tool calls:
 
@@ -180,7 +218,9 @@ Three more choices limit damage when the flag is on:
 
 ### Not done, or different from the plan (phase 2)
 
-- **No live verification**, as above. Until a write is tried on a real server, treat every modify tool as unproven.
+- **Task tools not run live**, as above. Treat `synergy_create_task` and `synergy_delete_task` as unproven.
+- **IDs from another server.** On a multi-server installation, an item that came from another server cannot be
+  changed through this server; the server says so. This was not tested, as the test installation has one server.
 - **Chunked upload is not built.** The plan called for it above 1 MB; the web client uses the plain route for all
   files, so this does the same, with a 200 MB limit.
 - **Task delete has no undo here.** The plan assumed delete and restore for files only; tasks have no restore tool.

@@ -1,5 +1,6 @@
 import type { SynergyHttp } from "./http.js";
 import { toEntityId } from "./ids.js";
+import { toWritableEntityId } from "./server.js";
 import type { EntityId, TaskDto } from "./types.js";
 
 // The server returns a job's whole task tree in one response, which can be many megabytes.
@@ -72,10 +73,10 @@ export async function createTask(http: SynergyHttp, task: NewTask): Promise<Enti
   const created = await http.post<EntityId>("/api/v1/tasks", {
     name: task.name,
     description: task.description,
-    project_id: toEntityId(task.jobId),
+    project_id: await toWritableEntityId(http, task.jobId),
     task_type_id: task.taskType.task_type_id,
     task_state: { id: task.state.id, name: task.state.name },
-    parent_item_id: task.parentTaskId ? toEntityId(task.parentTaskId) : null,
+    parent_item_id: task.parentTaskId ? await toWritableEntityId(http, task.parentTaskId) : null,
   });
   forgetTasks(http);
   return created;

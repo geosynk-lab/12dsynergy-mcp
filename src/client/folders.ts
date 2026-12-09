@@ -1,5 +1,5 @@
 import type { SynergyHttp } from "./http.js";
-import { toEntityId } from "./ids.js";
+import { toWritableEntityId } from "./server.js";
 import type { EntityId, FileDto, FolderItemsDto, Paged } from "./types.js";
 
 export function getFolderItems(http: SynergyHttp, folderId: string): Promise<FolderItemsDto> {
@@ -31,10 +31,10 @@ export interface NewFolder {
 }
 
 /** Creates a folder that inherits its parent's permissions, attributes and naming rules. */
-export function createFolder(http: SynergyHttp, folder: NewFolder): Promise<EntityId> {
+export async function createFolder(http: SynergyHttp, folder: NewFolder): Promise<EntityId> {
   return http.post<EntityId>("/api/v1/folders/create", {
-    job_id: toEntityId(folder.jobId),
-    parent_folder_id: folder.parentFolderId ? toEntityId(folder.parentFolderId) : null,
+    job_id: await toWritableEntityId(http, folder.jobId),
+    parent_folder_id: folder.parentFolderId ? await toWritableEntityId(http, folder.parentFolderId) : null,
     folder_name: folder.name,
     inherit_permission: true,
     inherit_file_change_attributes: true,

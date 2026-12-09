@@ -7,6 +7,7 @@ import { registerTools } from "../src/tools/register.js";
 
 export const TEST_URL = "https://synergy.example.com";
 export const TEST_TOKEN = "test-token-value";
+export const TEST_SERVER_GUID = "11111111-2222-3333-4444-555555555555";
 
 export interface RecordedCall {
   method: string;
@@ -54,7 +55,10 @@ export function testHttp(routes: Record<string, Reply>) {
 
 /** Starts the MCP server in memory and returns a connected client. */
 export async function connectTestClient(routes: Record<string, Reply>, overrides: Partial<Config> = {}) {
-  const { http, calls } = testHttp(routes);
+  const { http, calls } = testHttp({
+    "GET /api/server/getServerId": { json: { id: 1, guid: TEST_SERVER_GUID } },
+    ...routes,
+  });
   const config: Config = {
     url: TEST_URL,
     token: TEST_TOKEN,

@@ -9,6 +9,7 @@ import {
   getFile,
   restoreFile,
 } from "../../client/files.js";
+import { getFolderFiles } from "../../client/folders.js";
 import type { SynergyHttp } from "../../client/http.js";
 import { openLocalFile } from "../../util/localFile.js";
 import { toolResult } from "../result.js";
@@ -16,6 +17,17 @@ import { shapeFile } from "../shapes.js";
 
 const fileId = z.string().describe("File ID, e.g. 5527001_1.");
 const changeDescription = z.string().min(1).describe("Change description recorded in the file's history.");
+
+/** The file of this name in a folder, deleted ones included. 12d Synergy names are not case-sensitive. */
+async function findByName(http: SynergyHttp, folderId: string, fileName: string) {
+  const listed = await getFolderFiles(http, folderId, {
+    page: 1,
+    pageSize: 100,
+    filter: fileName,
+    includeDeleted: true,
+  });
+  return listed.Result.find((file) => file.FileName.toLowerCase() === fileName.toLowerCase());
+}
 
 /** The server answers these calls with true or false; false means it refused without saying why. */
 function expectAccepted(accepted: boolean, action: string): void {
@@ -43,6 +55,13 @@ export function registerModifyFileTools(server: McpServer, http: SynergyHttp) {
       toolResult(async () => {
         const local = await openLocalFile(local_path);
         const fileName = file_name?.trim() || local.name;
+        // The server itself never refuses a name that exists: it silently adds a version. So the check is made here.
+        const existing = await findByName(http, folder_id, fileName);
+        if (existing && !new_version_if_exists) {
+          throw new Error(
+            `"${fileName}" already exists in this folder (file ${existing.ID.IDString}, version ${existing.LatestVersion}). Set new_version_if_exists to add a new version, or give another file_name.`,
+          );
+        }
         const accepted = await addFile(
           http,
           folder_id,
@@ -50,7 +69,15 @@ export function registerModifyFileTools(server: McpServer, http: SynergyHttp) {
           new_version_if_exists,
         );
         expectAccepted(accepted, "accept the upload");
-        return { uploaded: true, folder_id, file_name: fileName, bytes: local.size };
+        const uploaded = await findByName(http, folder_id, fileName);
+        return {
+          uploaded: true,
+          folder_id,
+          file_id: uploaded?.ID.IDString,
+          file_name: fileName,
+          version: uploaded?.LatestVersion,
+          bytes: local.size,
+        };
       }),
   );
 
