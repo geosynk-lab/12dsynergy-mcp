@@ -30,7 +30,9 @@ describe("SynergyHttp", () => {
       throw new Error("getaddrinfo ENOTFOUND");
     }) as unknown as typeof fetch;
     const http = new SynergyHttp({ url: TEST_URL, token: TEST_TOKEN }, failing);
-    await expect(http.get("/x")).rejects.toThrow(/Could not reach the 12d Synergy server at https:\/\/synergy.example.com/);
+    await expect(http.get("/x")).rejects.toThrow(
+      /Could not reach the 12d Synergy server at https:\/\/synergy.example.com/,
+    );
   });
 });
 
@@ -42,7 +44,9 @@ describe("server version", () => {
 
   it("accepts version 5 and later, rejects older or unreadable versions", () => {
     expect(() => assertSupportedVersion({ version: "6.2.1.1", majorVersion: 6 })).not.toThrow();
-    expect(() => assertSupportedVersion({ version: "4.9.0.1", majorVersion: 4 })).toThrow(/4\.9\.0\.1 is not supported/);
+    expect(() => assertSupportedVersion({ version: "4.9.0.1", majorVersion: 4 })).toThrow(
+      /4\.9\.0\.1 is not supported/,
+    );
     expect(() => assertSupportedVersion({ version: "?", majorVersion: Number.NaN })).toThrow(/not supported/);
   });
 });

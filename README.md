@@ -14,8 +14,9 @@ An MCP server for [12d Synergy](https://www.12dsynergy.com/). Give it your serve
 an AI client (Claude, Cursor, Copilot and others) can browse jobs and folders, search files, download them and read
 tasks. Anything that changes data is off until you turn it on.
 
-> **Status:** in development and not yet published to npm. The sections below describe the planned behaviour; the
-> build order is in [implementation_plan.md](implementation_plan.md).
+> **Status:** phase 1 (the read-only tools) is built and checked against a 12d Synergy 5.1 server. The package is not
+> yet published to npm, and the modify tools (phase 2) are not built. See [implementation_plan.md](implementation_plan.md)
+> and [walkthrough.md](walkthrough.md).
 
 - **Read-only by default:** modify tools do not exist for the AI client unless you set one flag.
 - **Runs on your machine:** the token stays in your own MCP client configuration.
@@ -83,7 +84,13 @@ On start the server checks the URL, the token and the server version, and stops 
 | `synergy_download_file` | Saves a file version to the download folder and returns the path |
 | `synergy_list_tasks` | Lists or searches the tasks of a job |
 
-Lists return 25 items per page with the total count, so a large job does not flood the conversation.
+Lists return 25 items per page (100 at most) with the total count, so a large job does not flood the conversation.
+
+Two tools can be slow on a large job, because of how the server answers:
+
+- `synergy_search_files` can take up to a minute across a whole job. A file name or a folder scope makes it faster.
+- `synergy_list_tasks` can take up to a minute on first use for a job with many tasks; the server sends every task at
+  once. The result is kept for five minutes, so further calls are immediate.
 
 "Unofficial" tools use routes that the 12d Synergy web client uses but the public API documentation does not list.
 They can change with a server upgrade; the tool reports clearly when the server rejects a call.
@@ -104,13 +111,13 @@ They can change with a server upgrade; the tool reports clearly when the server 
 - With the flag off, the modify tools are not registered, so the AI client cannot see or call them.
 - Permanent removal (purge) is never available, with or without the flag. A deleted file can be restored.
 - The token is never written to logs, tool results or error messages.
-- Downloads are saved only inside the download folder.
+- Downloads are saved only inside the download folder, whatever the file is named on the server.
 
 ## 🗺️ Roadmap
 
 | Phase | Scope | State |
 |---|---|---|
-| 1 | Read-only tools: jobs, folders, files, file search, download, tasks | planned |
+| 1 | Read-only tools: jobs, folders, files, file search, download, tasks | built, not released |
 | 2 | Modify tools behind the flag: upload, folders, tasks, check-out, delete and restore | planned |
 | 3 | Transmittals, issues, contacts, create a job, move and copy files, file history | later |
 
@@ -125,7 +132,8 @@ They can change with a server upgrade; the tool reports clearly when the server 
 | `pnpm test` | Unit tests (Vitest) on recorded responses |
 | `pnpm live-check` | Read-only check against a real server, using `SYNERGY_URL` and `SYNERGY_TOKEN` from `.env` |
 
-The scripts arrive with the phase 1 scaffold. `.env` is git-ignored; never commit a token.
+`.env` is git-ignored; never commit a token. Run `pnpm build` before `pnpm live-check`, which starts the built server
+the way an MCP client would and calls every read tool once. Pass a job ID to choose the job: `pnpm live-check 93_1`.
 
 ## Learn more
 

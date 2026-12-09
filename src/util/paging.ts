@@ -32,3 +32,20 @@ export function summarisePage<TIn, TOut>(paged: Paged<TIn>, shape: (item: TIn) =
     items: paged.Result.map(shape),
   };
 }
+
+/** Pages a list that the server returned whole. */
+export function pageLocally<TIn, TOut>(
+  all: TIn[],
+  page: number,
+  pageSize: number,
+  shape: (item: TIn) => TOut,
+): PageSummary<TOut> {
+  const totalPages = Math.max(1, Math.ceil(all.length / pageSize));
+  return {
+    page,
+    total_pages: totalPages,
+    total_items: all.length,
+    next_page: page < totalPages ? page + 1 : null,
+    items: all.slice((page - 1) * pageSize, page * pageSize).map(shape),
+  };
+}

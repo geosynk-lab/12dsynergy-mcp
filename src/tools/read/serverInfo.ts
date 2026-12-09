@@ -3,7 +3,11 @@ import type { SynergyHttp } from "../../client/http.js";
 import { getServerInfo } from "../../client/server.js";
 import { toolResult } from "../result.js";
 
-export function registerServerInfo(server: McpServer, http: SynergyHttp, context: { url: string; allowModify: boolean }) {
+export function registerServerInfo(
+  server: McpServer,
+  http: SynergyHttp,
+  context: { url: string; allowModify: boolean },
+) {
   server.registerTool(
     "synergy_server_info",
     {

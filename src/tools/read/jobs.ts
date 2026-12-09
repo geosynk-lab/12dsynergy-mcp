@@ -22,7 +22,10 @@ export function registerJobTools(server: McpServer, http: SynergyHttp) {
     },
     ({ name, starts_with, page, page_size }) =>
       toolResult(async () =>
-        summarisePage(await searchJobs(http, { name, quickSearchTerm: starts_with, page, pageSize: page_size }), shapeJob),
+        summarisePage(
+          await searchJobs(http, { name, quickSearchTerm: starts_with, page, pageSize: page_size }),
+          shapeJob,
+        ),
       ),
   );
 

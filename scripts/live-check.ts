@@ -3,6 +3,8 @@
  * Starts the built server exactly as an MCP client would and calls each read tool once.
  * Usage: pnpm build && pnpm live-check [job-id]
  */
+import { stat } from "node:fs/promises";
+import path from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 
@@ -23,10 +25,13 @@ interface LiveResult {
   folders: Listing[];
   sub_folders: Listing[];
   files: { total_items: number };
+  standard: Listing[];
+  latest_version: number;
+  saved_to: string;
 }
 
 async function call(name: string, args: Record<string, unknown> = {}): Promise<LiveResult> {
-  const result = await client.callTool({ name, arguments: args });
+  const result = await client.callTool({ name, arguments: args }, undefined, { timeout: 240_000 });
   const text = (result.content as { text: string }[])[0]?.text ?? "";
   if (result.isError) throw new Error(`${name} failed: ${text}`);
   return JSON.parse(text) as LiveResult;
@@ -52,6 +57,41 @@ if (folderId) {
     `list_folder(${folderId}): ${folder.sub_folders.length} sub-folders, ${folder.files.total_items} files, keys ${Object.keys(folder.sub_folders[0] ?? {}).join("/")}`,
   );
 }
+
+// File search: a name search in one folder tree, then the same search with an attribute filter.
+if (folderId) {
+  const started = Date.now();
+  const found = await call("synergy_search_files", { folder_id: folderId, file_name: "pdf", page_size: 3 });
+  console.log(`search_files(folder ${folderId}, "pdf"): ${found.total_items} files in ${Date.now() - started} ms`);
+  const filtered = await call("synergy_search_files", {
+    folder_id: folderId,
+    file_name: "pdf",
+    page_size: 3,
+    filters: [{ attribute: "Version", operator: ">", value: 1 }],
+  });
+  console.log(`search_files(+ Version > 1): ${filtered.total_items} files`);
+
+  const fileId = found.items[0]?.id;
+  if (fileId) {
+    const file = await call("synergy_get_file", { file_id: fileId });
+    const saved = await call("synergy_download_file", { file_id: fileId });
+    const bytes = (await stat(saved.saved_to)).size;
+    console.log(
+      `get_file + download_file(${fileId}): v${file.latest_version}, ${bytes} bytes saved under ${path.dirname(path.dirname(saved.saved_to))}`,
+    );
+  }
+}
+
+const attributes = await call("synergy_list_file_search_attributes");
+console.log(`list_file_search_attributes: ${attributes.standard.length} standard`);
+
+const tasksStarted = Date.now();
+const tasks = await call("synergy_list_tasks", { job_id: jobId, page_size: 5 });
+const again = Date.now();
+await call("synergy_list_tasks", { job_id: jobId, page_size: 5, include_closed: true });
+console.log(
+  `list_tasks(${jobId}): ${tasks.total_items} open tasks in ${again - tasksStarted} ms; repeat call ${Date.now() - again} ms`,
+);
 
 await client.close();
 console.log("live check passed");

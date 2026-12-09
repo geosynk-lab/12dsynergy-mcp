@@ -44,7 +44,13 @@ export function testHttp(routes: Record<string, Reply>) {
 /** Starts the MCP server in memory and returns a connected client. */
 export async function connectTestClient(routes: Record<string, Reply>, overrides: Partial<Config> = {}) {
   const { http, calls } = testHttp(routes);
-  const config: Config = { url: TEST_URL, token: TEST_TOKEN, allowModify: false, downloadDir: "/tmp/unused", ...overrides };
+  const config: Config = {
+    url: TEST_URL,
+    token: TEST_TOKEN,
+    allowModify: false,
+    downloadDir: "/tmp/unused",
+    ...overrides,
+  };
   const server = new McpServer({ name: "test", version: "0.0.0" });
   registerTools(server, http, config);
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();

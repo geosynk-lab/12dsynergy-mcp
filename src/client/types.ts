@@ -39,7 +39,7 @@ export interface FileDto {
   FileName: string;
   FolderID: EntityId | null;
   Path: string | null;
-  State: string;
+  State: string | null;
   LatestVersion: number;
   Size: number;
   SizeReadable: string | null;
@@ -59,4 +59,44 @@ export interface FolderItemsDto {
   ParentFolderID: EntityId | null;
   JobID: EntityId | null;
   SubFolders: FolderDto[];
+}
+
+/** A searchable attribute, as the server lists it and as it must be sent back in a search. */
+export interface SearchAttributeDto {
+  Name: string;
+  Context: string;
+  Value: unknown;
+  Operation: number;
+  OperationName: string;
+  Attribute: {
+    Name: string;
+    DisplayName: string | null;
+    AttributeTypeName: string | null;
+    IsEnum: boolean;
+    IsTrueFalse: boolean;
+    EnumItems: unknown[] | null;
+  };
+  [other: string]: unknown;
+}
+
+export interface ContactDto {
+  first_name: string | null;
+  last_name: string | null;
+}
+
+export interface TaskDto {
+  id: EntityId;
+  parent_item_id: EntityId | null;
+  name: string;
+  description: string | null;
+  progress: number;
+  priority: number;
+  task_state_name: string | null;
+  is_closed: boolean;
+  due_date_utc: string | null;
+  start_date_utc: string | null;
+  task_path: string | null;
+  task_type: { name: string | null } | null;
+  AssignedContacts: ContactDto[] | null;
+  children: TaskDto[] | null;
 }

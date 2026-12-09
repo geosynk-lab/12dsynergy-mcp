@@ -29,13 +29,19 @@ export class SynergyHttp {
   }
 
   /** Sends a request and returns the raw response, for downloads. */
-  async raw(method: "GET" | "POST", path: string, query?: Query, body?: unknown): Promise<Response> {
+  async raw(
+    method: "GET" | "POST",
+    path: string,
+    query?: Query,
+    body?: unknown,
+    timeoutMs: number = TIMEOUT_MS,
+  ): Promise<Response> {
     const url = new URL(this.config.url + path);
     for (const [key, value] of Object.entries(query ?? {})) {
       if (value !== undefined) url.searchParams.set(key, String(value));
     }
     const headers: Record<string, string> = { Authorization: `Bearer ${this.config.token}` };
-    const init: RequestInit = { method, headers, signal: AbortSignal.timeout(TIMEOUT_MS) };
+    const init: RequestInit = { method, headers, signal: AbortSignal.timeout(timeoutMs) };
     if (body !== undefined) {
       headers["Content-Type"] = "application/json";
       init.body = JSON.stringify(body);
