@@ -9,6 +9,8 @@ export class SynergyApiError extends Error {
   }
 }
 
+type Method = "GET" | "POST" | "DELETE";
+
 export type Query = Record<string, string | number | boolean | undefined>;
 
 const TIMEOUT_MS = 30_000;
@@ -28,9 +30,20 @@ export class SynergyHttp {
     return this.json<T>("POST", path, query, body);
   }
 
+  delete<T>(path: string, query?: Query): Promise<T> {
+    return this.json<T>("DELETE", path, query);
+  }
+
+  /** Posts a multipart form, for uploads. */
+  async postForm<T>(path: string, form: FormData, timeoutMs: number): Promise<T> {
+    const response = await this.raw("POST", path, undefined, form, timeoutMs);
+    const text = await response.text();
+    return (text ? JSON.parse(text) : null) as T;
+  }
+
   /** Sends a request and returns the raw response, for downloads. */
   async raw(
-    method: "GET" | "POST",
+    method: Method,
     path: string,
     query?: Query,
     body?: unknown,
@@ -42,7 +55,9 @@ export class SynergyHttp {
     }
     const headers: Record<string, string> = { Authorization: `Bearer ${this.config.token}` };
     const init: RequestInit = { method, headers, signal: AbortSignal.timeout(timeoutMs) };
-    if (body !== undefined) {
+    if (body instanceof FormData) {
+      init.body = body; // fetch sets the multipart content type and boundary itself
+    } else if (body !== undefined) {
       headers["Content-Type"] = "application/json";
       init.body = JSON.stringify(body);
     }
@@ -58,7 +73,7 @@ export class SynergyHttp {
     return response;
   }
 
-  private async json<T>(method: "GET" | "POST", path: string, query?: Query, body?: unknown): Promise<T> {
+  private async json<T>(method: Method, path: string, query?: Query, body?: unknown): Promise<T> {
     const response = await this.raw(method, path, query, body);
     const text = await response.text();
     return (text ? JSON.parse(text) : null) as T;

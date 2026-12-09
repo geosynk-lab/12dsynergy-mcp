@@ -1,6 +1,9 @@
 <p align="center">
   <a href="https://geosynk.com.au/" target="_blank" rel="noopener noreferrer">
-    <img src="https://geosynk.com.au/images/logo/LOGO_MAIN1.svg" alt="Geosynk" width="380" />
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="assets/geosynk-logo-dark.svg" />
+      <img src="assets/geosynk-logo-light.svg" alt="Geosynk" width="380" />
+    </picture>
   </a>
 </p>
 
@@ -14,9 +17,9 @@ An MCP server for [12d Synergy](https://www.12dsynergy.com/). Give it your serve
 an AI client (Claude, Cursor, Copilot and others) can browse jobs and folders, search files, download them and read
 tasks. Anything that changes data is off until you turn it on.
 
-> **Status:** phase 1 (the read-only tools) is built and checked against a 12d Synergy 5.1 server. The package is not
-> yet published to npm, and the modify tools (phase 2) are not built. See [implementation_plan.md](implementation_plan.md)
-> and [walkthrough.md](walkthrough.md).
+> **Status:** not yet published to npm. The read-only tools (phase 1) are built and checked against a 12d Synergy 5.1
+> server. The modify tools (phase 2) are built and checked the same way, inside a scratch folder.
+> See [implementation_plan.md](implementation_plan.md) and [walkthrough.md](walkthrough.md).
 
 - **Read-only by default:** modify tools do not exist for the AI client unless you set one flag.
 - **Runs on your machine:** the token stays in your own MCP client configuration.
@@ -99,17 +102,23 @@ them, file search among them, are not described on the 12d Synergy help website.
 
 | Tool | What it does |
 |---|---|
-| `synergy_upload_file` | Uploads a new file or a new version |
-| `synergy_create_folder` | Creates a folder |
-| `synergy_create_task` | Creates a task |
+| `synergy_upload_file` | Uploads a file from your machine into a folder; can add a new version when the name exists |
+| `synergy_create_folder` | Creates a folder in a folder, or at the top level of a job |
+| `synergy_create_task` | Creates a task of a named task type |
 | `synergy_checkout_file` / `synergy_checkin_file` / `synergy_cancel_checkout` | Check-out workflow |
-| `synergy_delete_file` / `synergy_restore_file` | Deletes a file, or restores a deleted one |
-| `synergy_delete_task` | Deletes a task |
+| `synergy_delete_file` / `synergy_restore_file` | Marks a file as deleted, or restores a deleted one |
+| `synergy_delete_task` | Deletes a task; there is no restore tool for tasks |
+
+Uploading a name that already exists in the folder is refused unless you ask for a new version. Uploads are limited to
+200 MB per file, and every upload, check-in, delete and restore needs a change description,
+which 12d Synergy records in the file's history. With the flag on, the AI client can upload any file your account can
+read on your machine, so turn it on only for clients you trust.
 
 ## 🔒 Safety
 
 - With the flag off, the modify tools are not registered, so the AI client cannot see or call them.
-- Permanent removal (purge) is never available, with or without the flag. A deleted file can be restored.
+- Permanent removal of a file (purge) is never available, with or without the flag. A deleted file can be restored.
+- Deleting a task is the one action here with no undo; its description tells the AI client to confirm with you first.
 - The token is never written to logs, tool results or error messages.
 - Downloads are saved only inside the download folder, whatever the file is named on the server.
 
@@ -118,7 +127,7 @@ them, file search among them, are not described on the 12d Synergy help website.
 | Phase | Scope | State |
 |---|---|---|
 | 1 | Read-only tools: jobs, folders, files, file search, download, tasks | built, not released |
-| 2 | Modify tools behind the flag: upload, folders, tasks, check-out, delete and restore | planned |
+| 2 | Modify tools behind the flag: upload, folders, tasks, check-out, delete and restore | built, not released |
 | 3 | Transmittals, issues, contacts, create a job, move and copy files, file history | later |
 
 ---
@@ -131,6 +140,7 @@ them, file search among them, are not described on the 12d Synergy help website.
 | `pnpm typecheck` / `pnpm lint` | Types; ESLint |
 | `pnpm test` | Unit tests (Vitest) on recorded responses |
 | `pnpm live-check` | Read-only check against a real server, using `SYNERGY_URL` and `SYNERGY_TOKEN` from `.env` |
+| `pnpm live-modify-check <folder-id>` | **Writes to the server**, only inside the scratch folder you name; `--tasks <job-id> <task-type>` also creates and deletes one task |
 
 `.env` is git-ignored; never commit a token. Run `pnpm build` before `pnpm live-check`, which starts the built server
 the way an MCP client would and calls every read tool once. Pass a job ID to choose the job: `pnpm live-check 93_1`.

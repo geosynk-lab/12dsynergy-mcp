@@ -1,5 +1,6 @@
 import type { SynergyHttp } from "./http.js";
 import { toEntityId } from "./ids.js";
+import { toWritableEntityId } from "./server.js";
 import type { EnumItemDto, FileDto, Paged, SearchAttributeDto } from "./types.js";
 
 const DOWNLOAD_TIMEOUT_MS = 10 * 60_000;
@@ -142,4 +143,91 @@ export async function searchFiles(http: SynergyHttp, search: FileSearch): Promis
     SEARCH_TIMEOUT_MS,
   );
   return (await response.json()) as Paged<FileDto>;
+}
+
+const UPLOAD_TIMEOUT_MS = 10 * 60_000;
+
+/** The server's upload operation codes. */
+const UPLOAD_OPERATION = { addFile: 0, checkInFile: 3 } as const;
+
+export interface CheckoutResult {
+  Success: boolean;
+  File: FileDto | null;
+}
+
+export function checkoutFile(http: SynergyHttp, fileId: string): Promise<CheckoutResult> {
+  return http.post<CheckoutResult>(`/api/v1/files/${encodeURIComponent(fileId)}/checkout`);
+}
+
+export function cancelCheckout(http: SynergyHttp, fileId: string): Promise<boolean> {
+  return http.post<boolean>(`/api/v1/files/${encodeURIComponent(fileId)}/cancelCheckout`);
+}
+
+/** Marks a file as deleted. It stays on the server and can be restored. */
+export async function deleteFile(http: SynergyHttp, fileId: string, description: string): Promise<boolean> {
+  return http.post<boolean>("/api/v1/files/delete", { id: await toWritableEntityId(http, fileId), description });
+}
+
+export async function restoreFile(
+  http: SynergyHttp,
+  fileId: string,
+  folderId: string,
+  description: string,
+): Promise<boolean> {
+  return http.post<boolean>("/api/v1/files/restore", {
+    id: await toWritableEntityId(http, fileId),
+    folder_id: await toWritableEntityId(http, folderId),
+    description,
+  });
+}
+
+export interface Upload {
+  content: Blob;
+  fileName: string;
+  description: string;
+  lastModified: Date;
+}
+
+function upload(http: SynergyHttp, upload: Upload, model: Record<string, unknown>): Promise<boolean> {
+  const form = new FormData();
+  form.append("file", upload.content, upload.fileName);
+  form.append(
+    "model",
+    JSON.stringify({
+      ...model,
+      file_name: upload.fileName,
+      description: upload.description,
+      last_modified_time: upload.lastModified.toISOString(),
+    }),
+  );
+  return http.postForm<boolean>("/api/v1/files/upload", form, UPLOAD_TIMEOUT_MS);
+}
+
+/** Adds a file to a folder. With `newVersionIfExists`, a file of the same name gets a new version instead. */
+export async function addFile(
+  http: SynergyHttp,
+  folderId: string,
+  file: Upload,
+  newVersionIfExists: boolean,
+): Promise<boolean> {
+  return upload(http, file, {
+    operation: UPLOAD_OPERATION.addFile,
+    id: await toWritableEntityId(http, folderId),
+    keep_check_out: false,
+    increase_version: newVersionIfExists,
+  });
+}
+
+/** Checks in new content for a file that is checked out. */
+export async function checkInFile(
+  http: SynergyHttp,
+  fileId: string,
+  file: Upload,
+  keepCheckedOut: boolean,
+): Promise<boolean> {
+  return upload(http, file, {
+    operation: UPLOAD_OPERATION.checkInFile,
+    id: await toWritableEntityId(http, fileId),
+    keep_check_out: keepCheckedOut,
+  });
 }

@@ -1,6 +1,9 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { SynergyHttp } from "../client/http.js";
 import type { Config } from "../config.js";
+import { registerModifyFileTools } from "./modify/files.js";
+import { registerModifyFolderTools } from "./modify/folders.js";
+import { registerModifyTaskTools } from "./modify/tasks.js";
 import { registerFileTools } from "./read/files.js";
 import { registerFolderTools } from "./read/folders.js";
 import { registerJobTools } from "./read/jobs.js";
@@ -15,5 +18,11 @@ export function registerTools(server: McpServer, http: SynergyHttp, config: Conf
   registerFileTools(server, http, config.downloadDir);
   registerSearchTools(server, http);
   registerTaskTools(server, http);
-  // Modify tools (phase 2) are registered here, and only when config.allowModify is true.
+
+  // Tools that change the 12d Synergy server exist only when the user has opted in.
+  // When this is off they are never registered, so an MCP client cannot see or call them.
+  if (!config.allowModify) return;
+  registerModifyFileTools(server, http);
+  registerModifyFolderTools(server, http);
+  registerModifyTaskTools(server, http);
 }

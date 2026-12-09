@@ -1,9 +1,12 @@
-# Walkthrough: Phase 1 (read-only tools)
+# Walkthrough
 
-Tracks [issue #1](https://github.com/geosynk-lab/12dsynergy-mcp/issues/1). Evidence below is raw command output from
-2026-12-10, run against a 12d Synergy 5.1.7.956 test server.
+Evidence below is raw command output from 2026-12-10. Live checks ran against a 12d Synergy 5.1.7.956 test server.
 
-## What was built
+## Phase 1 (read-only tools)
+
+Tracks [issue #1](https://github.com/geosynk-lab/12dsynergy-mcp/issues/1).
+
+### What was built
 
 Nine tools, none of which can change the 12d Synergy server:
 
@@ -123,7 +126,118 @@ an actual MCP client, and call tools the way a model would. So they check the in
 server and the text the model receives, with no network. The live check then runs the same tools against a real server
 to catch what recorded shapes cannot: the differences between the documentation and the server.
 
-## Not done, or different from the plan
+## Phase 2 (modify tools)
+
+Tracks [issue #3](https://github.com/geosynk-lab/12dsynergy-mcp/issues/3).
+
+All nine tools were run against a real 12d Synergy 5.1 server. The seven file tools and `synergy_create_folder` ran
+inside one scratch folder named by the server's owner. A task belongs to a job, not a folder, so with the owner's
+agreement the two task tools created one task in the job and deleted it straight away.
+
+Nine tools, registered only when `SYNERGY_ALLOW_MODIFY=true`: `synergy_upload_file`, `synergy_checkout_file`,
+`synergy_checkin_file`, `synergy_cancel_checkout`, `synergy_delete_file`, `synergy_restore_file`,
+`synergy_create_folder`, `synergy_create_task`, `synergy_delete_task`.
+
+```
+$ pnpm test
+ Test Files  5 passed (5)
+      Tests  61 passed (61)
+```
+
+### Live check (writes, real server, scratch folder only)
+
+`pnpm live-modify-check <folder-id>` starts the built server with the flag on and works only inside the folder given.
+File names are the script's own; the folder ID is replaced here.
+
+```
+$ pnpm live-modify-check <scratch-folder-id>
+ok    list the scratch folder: 1 sub-folders, 1 files
+ok    upload a new file: v1, checked out false, state None
+ok    upload the same name again is refused: refused with ""mcp-live-check-<stamp>.txt" already exists in this folder (file <id>, version 1). Set new_version_if_exists to add a new version, or give another file_name."
+ok    upload the same name as a new version: v2, checked out false, state None
+ok    get the file: v2, checked out false, state None
+ok    check out: v2, checked out true, state None
+ok    check in: v3, checked out false, state None
+ok    check out, then cancel: v3, checked out true, state None -> v3, checked out false, state None
+ok    download the latest version: v3 contains "version 3"
+ok    delete: plain listing: not listed; with deleted: v4, checked out false, state Deleted
+ok    restore: v5, checked out false, state None
+ok    delete again, to leave the folder clean: not listed
+ok    create a sub-folder: <id>, listed in parent: true
+skip  tasks (no --tasks <job-id> given)
+live modify check passed
+```
+
+The first run failed on 6 of 13 steps. What it showed, and what changed:
+
+| Seen on the first run | Cause | Change |
+|---|---|---|
+| Check-in and delete: "You can not ... a file that has been synchronized from another server!" | Routes that change data compare the `_server_guid` inside the ID object with the server's own. Read routes do not, which is why phase 1 never needed it | IDs in write requests now carry the GUID from `GET /api/server/getServerId`, fetched once |
+| A second upload of the same name was accepted and became version 2, with `increase_version: false` | The server never refuses an existing name. The web client asks a naming service first and decides itself | The upload tool looks for the name in the folder first and refuses unless `new_version_if_exists` is true |
+| Upload returns only `true` | The route gives no file ID | The tool looks the file up afterwards and returns `file_id` and `version` |
+
+The task tools, run on their own (the job ID is replaced here):
+
+```
+$ pnpm live-modify-check <scratch-folder-id> --tasks <job-id> Generic --tasks-only
+      task <id>, listed: type Generic, state Not Started
+ok    create a task
+ok    delete the task: still listed: false
+live modify check passed
+```
+
+Also observed: delete and restore each add a version to the file (v3 → v4 → v5 above).
+
+Left on the server, all in the scratch folder: two test files marked deleted, and two empty sub-folders, since no tool
+removes a folder.
+
+Starting the built server and listing its tools, with no tool calls:
+
+```
+SYNERGY_ALLOW_MODIFY=false: 9 tools, 0 modify tools
+SYNERGY_ALLOW_MODIFY=true: 18 tools, 9 modify tools
+```
+
+### How the write requests were worked out
+
+| Action | Source | Request |
+|---|---|---|
+| Upload | Web client upload code; spec `FileUploadModel` | Multipart form: `file`, and `model` as JSON with `operation: 0`, `id` = the folder, `file_name`, `description`, `increase_version` |
+| Check in | Web client check-in dialog | Same route, `operation: 3`, `id` = the file, `keep_check_out` |
+| Check out, cancel | Spec and web client | `POST files/{id}/checkout`, `POST files/{id}/cancelCheckout`, no body |
+| Delete, restore | Spec `FileDeleteModel`, `FileRestoreModel` | `id`, `description`; restore also needs `folder_id`, read from the file record |
+| Create folder | Spec `CreateFolderModel` | Job, parent folder, name, inheritance flags all on |
+| Create task | Help website example; task types and initial states read live | Name, description, job, task type, first initial state |
+| Delete task | Web client | `DELETE tasks?task_id=&description=` |
+
+### Methodology: the flag
+
+`registerTools` registers the read tools, then returns early unless `allowModify` is true. The modify tools are never
+handed to the MCP server object, so they are missing from the tool list the client receives, and a call to one is
+rejected by the MCP library as an unknown tool before any of this project's code runs. A unit test checks both: the
+names are absent, and a direct call makes no request to the server.
+
+Three more choices limit damage when the flag is on:
+
+- **No purge.** No code path calls the purge route; a test asserts that no tool name or request mentions it.
+- **Deletes are described.** Each delete needs a reason, which the server records, and the file delete result names
+  the tool that undoes it.
+- **Uploads are checked locally first.** The path must be absolute, exist, be a regular file and be under 200 MB
+  before any request is made.
+
+### Not done, or different from the plan (phase 2)
+
+- **IDs from another server.** On a multi-server installation, an item that came from another server cannot be
+  changed through this server; the server says so. This was not tested, as the test installation has one server.
+- **Chunked upload is not built.** The plan called for it above 1 MB; the web client uses the plain route for all
+  files, so this does the same, with a 200 MB limit.
+- **Task delete has no undo here.** The plan assumed delete and restore for files only; tasks have no restore tool.
+- **Task creation covers the basics only:** no assignee, due date, priority or custom task attributes.
+- **No attributes on upload.** Folders that require file attributes or change attributes will probably refuse the
+  upload; the tool cannot set them yet.
+- **Workflow prompts are not handled.** Where a folder's workflow asks for extra data on a change, the request omits it.
+
+## Not done, or different from the plan (phase 1)
 
 - **Custom attribute filters:** checked live for a standard attribute (`Version`) and one custom choice attribute.
   Text, date, yes/no and contact attributes use the same mechanism but were not run.

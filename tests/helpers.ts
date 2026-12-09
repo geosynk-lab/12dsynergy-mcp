@@ -7,12 +7,15 @@ import { registerTools } from "../src/tools/register.js";
 
 export const TEST_URL = "https://synergy.example.com";
 export const TEST_TOKEN = "test-token-value";
+export const TEST_SERVER_GUID = "11111111-2222-3333-4444-555555555555";
 
 export interface RecordedCall {
   method: string;
   url: URL;
   headers: Record<string, string>;
   body: unknown;
+  /** For multipart uploads: the parsed `model` field and the uploaded file. */
+  form?: { model: Record<string, unknown>; fileName: string; fileText: string };
 }
 
 type Reply = { status?: number; json?: unknown; text?: string };
@@ -23,12 +26,21 @@ export function fakeFetch(routes: Record<string, Reply>) {
   const fetchFn = (async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
     const url = new URL(String(input));
     const method = init?.method ?? "GET";
-    calls.push({
+    const call: RecordedCall = {
       method,
       url,
       headers: (init?.headers ?? {}) as Record<string, string>,
       body: typeof init?.body === "string" ? JSON.parse(init.body) : undefined,
-    });
+    };
+    if (init?.body instanceof FormData) {
+      const file = init.body.get("file") as File;
+      call.form = {
+        model: JSON.parse(init.body.get("model") as string) as Record<string, unknown>,
+        fileName: file.name,
+        fileText: await file.text(),
+      };
+    }
+    calls.push(call);
     const reply = routes[`${method} ${url.pathname}`] ?? { status: 404, json: { Message: "No route" } };
     const body = reply.text ?? JSON.stringify(reply.json ?? null);
     return new Response(body, { status: reply.status ?? 200 });
@@ -43,7 +55,10 @@ export function testHttp(routes: Record<string, Reply>) {
 
 /** Starts the MCP server in memory and returns a connected client. */
 export async function connectTestClient(routes: Record<string, Reply>, overrides: Partial<Config> = {}) {
-  const { http, calls } = testHttp(routes);
+  const { http, calls } = testHttp({
+    "GET /api/server/getServerId": { json: { id: 1, guid: TEST_SERVER_GUID } },
+    ...routes,
+  });
   const config: Config = {
     url: TEST_URL,
     token: TEST_TOKEN,
