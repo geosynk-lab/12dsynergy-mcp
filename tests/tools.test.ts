@@ -48,19 +48,27 @@ describe("tool registration", () => {
     const { tools } = await client.listTools();
     expect(tools.map((tool) => tool.name).sort()).toEqual([
       "synergy_download_file",
+      "synergy_download_issue",
+      "synergy_get_contact",
       "synergy_get_file",
+      "synergy_get_file_history",
+      "synergy_get_issued_file_set",
+      "synergy_get_job",
+      "synergy_list_changed_files",
       "synergy_list_file_search_attributes",
       "synergy_list_folder",
+      "synergy_list_issued_file_sets",
       "synergy_list_job_items",
       "synergy_list_tasks",
+      "synergy_search_contacts",
       "synergy_search_files",
       "synergy_search_jobs",
       "synergy_server_info",
     ]);
-    // Download writes a local file, so it is the one tool not marked read-only; nothing is destructive.
+    // The download tools write a local file, so they are the ones not marked read-only; nothing is destructive.
     const notReadOnly = tools.filter((tool) => tool.annotations?.readOnlyHint !== true);
-    expect(notReadOnly.map((tool) => tool.name)).toEqual(["synergy_download_file"]);
-    expect(notReadOnly[0]?.annotations?.destructiveHint).toBe(false);
+    expect(notReadOnly.map((tool) => tool.name).sort()).toEqual(["synergy_download_file", "synergy_download_issue"]);
+    expect(notReadOnly.every((tool) => tool.annotations?.destructiveHint === false)).toBe(true);
   });
 });
 

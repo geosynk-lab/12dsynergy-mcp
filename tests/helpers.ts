@@ -50,7 +50,10 @@ export function fakeFetch(routes: Record<string, Reply>) {
 
 export function testHttp(routes: Record<string, Reply>) {
   const { fetchFn, calls } = fakeFetch(routes);
-  return { http: new SynergyHttp({ url: TEST_URL, token: TEST_TOKEN }, fetchFn), calls };
+  // A GET with a body cannot go through fetch, so the client takes a separate sender; here both are recorded alike.
+  const bodyGet = (url: URL, headers: Record<string, string>, body: string) =>
+    fetchFn(url, { method: "GET", headers, body });
+  return { http: new SynergyHttp({ url: TEST_URL, token: TEST_TOKEN }, fetchFn, bodyGet), calls };
 }
 
 /** Starts the MCP server in memory and returns a connected client. */

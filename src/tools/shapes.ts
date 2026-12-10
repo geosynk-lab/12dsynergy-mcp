@@ -1,6 +1,19 @@
 import type { FlatTask } from "../client/tasks.js";
-import { enumItemsOf } from "../client/files.js";
-import type { AttributeValueDto, FileDto, FolderDto, JobDto, SearchAttributeDto } from "../client/types.js";
+import { enumItemsOf, FILE_CHANGE_TYPES } from "../client/files.js";
+import type {
+  AttributeValueDto,
+  ChangedFileDto,
+  ContactDetailsDto,
+  ContactDto,
+  FileChangeDto,
+  FileDto,
+  FolderDto,
+  IssueDto,
+  IssuedFileDto,
+  IssuedFileSetDto,
+  JobDto,
+  SearchAttributeDto,
+} from "../client/types.js";
 
 /** Compact views of API records: what a model needs to pick the next call, and nothing else. */
 
@@ -75,4 +88,75 @@ export const shapeTask = (task: FlatTask) => ({
   due: task.due_date_utc ?? undefined,
   assigned_to: (task.AssignedContacts ?? []).map((c) => `${c.first_name ?? ""} ${c.last_name ?? ""}`.trim()),
   description: task.description ? task.description.slice(0, 300) : undefined,
+});
+
+/** A job with the attributes set on it. */
+export const shapeJobDetails = (job: JobDto) => ({
+  ...shapeJob(job),
+  created: job.CreatedDate ?? undefined,
+  created_by: job.JobCreatorName ?? undefined,
+  attributes: shapeAttributes(job.Attributes),
+});
+
+const changeName = (code: number) => FILE_CHANGE_TYPES[code] ?? `change type ${code}`;
+
+export const shapeFileChange = (change: FileChangeDto) => ({
+  version: change.version,
+  change: changeName(change.change_type),
+  by: change.change_by ?? undefined,
+  when_utc: change.utc_change_time ?? undefined,
+  description: change.file_change_data?.description || undefined,
+});
+
+export const shapeChangedFile = (file: ChangedFileDto) => ({
+  id: file.Id.IDString,
+  name: file.Name,
+  change: changeName(file.ChangeType),
+  changed: file.ChangeTime ?? undefined,
+  folder_id: file.ParentFolderId?.IDString,
+  job_id: file.ParentJobId?.IDString,
+});
+
+const fullName = (contact: ContactDto | null | undefined) =>
+  contact ? `${contact.first_name ?? ""} ${contact.last_name ?? ""}`.trim() : undefined;
+
+export const shapeContact = (contact: ContactDetailsDto) => ({
+  id: contact.id.IDString,
+  name: fullName(contact),
+  email: contact.email || undefined,
+  is_user: contact.is_user,
+  active: contact.active,
+});
+
+/** A contact with its companies and attributes. */
+export const shapeContactDetails = (contact: ContactDetailsDto) => ({
+  ...shapeContact(contact),
+  companies: (contact.companies ?? []).map((company) => ({ id: company.id.IDString, name: company.name ?? "" })),
+  attributes: shapeAttributes(contact.attributes),
+});
+
+export const shapeIssuedFileSet = (set: IssuedFileSetDto) => ({
+  id: set.id.IDString,
+  name: set.name,
+  description: set.description || undefined,
+  latest_version: set.set_version,
+  has_issues: set.has_issues,
+  created: set.created_date_utc ?? undefined,
+  created_by: fullName(set.created_by),
+});
+
+export const shapeIssuedFile = (file: IssuedFileDto) => ({
+  id: file.file_id.IDString,
+  name: file.file_name,
+  version: file.version,
+  path: file.path ?? undefined,
+});
+
+export const shapeIssue = (issue: IssueDto) => ({
+  id: issue.id.IDString,
+  issued: issue.issue_date ?? undefined,
+  issued_by: fullName(issue.issued_by),
+  recipients: issue.issued_to?.length ?? 0,
+  note: issue.additional_note || undefined,
+  transmittal_file: issue.transmittal_file_name || undefined,
 });

@@ -1,6 +1,6 @@
 # Implementation Plan: 12d Synergy MCP Server
 
-Status: awaiting approval. No code is written until this plan is approved.
+Status: phases 1 to 3 approved and built.
 
 ## 1. Goal
 
@@ -111,9 +111,56 @@ Found on the real server: IDs in write requests must carry `_server_guid` (from 
 
 As built, upload uses the plain multipart route only, with a 200 MB limit; the chunked routes are not used. The web client uploads the same way.
 
-### Phase 3: later
+### Phase 3: history, contacts, issued files, move and copy
 
-Transmittals, issues, contacts, create a job, move and copy files, file history, and "files changed since a date" (`files/getChangedFiles`). Scoped in its own plan when phase 2 is done.
+Status: approved and built. Routes and models are from the server spec.
+
+As built: `synergy_list_changed_files` works, but the server reads that route's parameters from the JSON body of a GET, which `fetch` cannot send, so `client/http.ts` has a second sender for it. `synergy_create_job` sends the server's system job attributes, because the server refuses a job without its required ones. Two issued file set tools are unit-tested only: the test job has no issued file sets.
+
+In 12d Synergy, "issues" and "transmittals" are one area: an issued file set is a list of files, each issue of it is a dated release, and a transmittal is the cover document of an issue.
+
+Read-only (always registered):
+
+| Tool | Purpose | Route | State |
+|---|---|---|---|
+| `synergy_get_job` | A job's details and its attributes | `GET /jobs/{id}?retrieve_attributes=true` | probed |
+| `synergy_get_file_history` | A file's changes: version, who, when, description, paged | `GET /files/{id}/history` | probed |
+| `synergy_list_changed_files` | Files changed since a date in a job or folder, paged | `GET /files/getChangedFiles` | answered with an error on the first try; parameters to be worked out |
+| `synergy_search_contacts` | Find contacts by text, optionally users only | `GET /Contacts/simpleSearch` | probed; returns every match at once, so paged locally |
+| `synergy_get_contact` | A contact's details, attributes and companies | `GET /Contacts/{id}` | spec only |
+| `synergy_list_issued_file_sets` | A job's issued file sets, by type | `GET /issued-files/getJobFileSetTypes`, `getIssuedFileSets` | first route probed |
+| `synergy_get_issued_file_set` | One set: its issues, and the files of a set version | `getIssuedFileSet`, `getIssuedFileSetVersionFiles`, `getIssueDetails` | spec only |
+| `synergy_download_issue` | Save an issue's files as a zip, or its transmittal, to the download folder | `downloadIssuedFiles`, `downloadTransmittalFile` | spec only |
+
+Modify (only when `SYNERGY_ALLOW_MODIFY=true`):
+
+| Tool | Purpose | Route | Body (spec model) |
+|---|---|---|---|
+| `synergy_move_file` | Move a file to another folder | `POST /files/move` | `FileCopyMoveModel` |
+| `synergy_copy_file` | Copy a file to a folder, optionally under a new name | `POST /files/copy` | `FileCopyMoveModel` |
+| `synergy_rename_file` | Rename a file | `POST /files/rename` | `FileRenameModel` |
+| `synergy_create_job` | Create a job or sub-job | `POST /jobs/create` | `JobCreateModel` |
+
+Left out on purpose:
+
+- **Issuing a file set** (`issueFileSet`). It emails files to contacts outside the organisation and cannot be taken back.
+- **Creating or editing contacts, companies and contact lists.** They are shared across all jobs.
+- **Creating or editing issued file sets**, batch move and copy, and rolling a file back to an old version.
+
+Open points:
+
+- The spec has no route that deletes a job, so a job made by `synergy_create_job` stays. Its live check needs a parent job you name, and leaves one sub-job behind.
+- Move, copy and rename are checked live inside the scratch folder only.
+- A folder whose workflow or naming rules ask for extra data may refuse these changes, as with upload.
+
+Steps:
+
+1. Read tools for job details, file history and changed files. Verify: unit tests; live read check.
+2. Contact tools. Verify: unit tests; live read check, printing counts only.
+3. Issued file set tools and download. Verify: unit tests; live read check on a job that has a set.
+4. Move, copy, rename. Verify: unit tests; live modify check in the scratch folder.
+5. Create job. Verify: unit tests; live only if you name a parent job.
+6. README, walkthrough, issue comment, commit.
 
 ## 6. Steps
 

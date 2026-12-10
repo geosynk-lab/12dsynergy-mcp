@@ -237,6 +237,92 @@ Three more choices limit damage when the flag is on:
   upload; the tool cannot set them yet.
 - **Workflow prompts are not handled.** Where a folder's workflow asks for extra data on a change, the request omits it.
 
+## Phase 3 (history, contacts, issued files, move and copy)
+
+Tracks [issue #4](https://github.com/geosynk-lab/12dsynergy-mcp/issues/4).
+
+Eight read tools: `synergy_get_job`, `synergy_get_file_history`, `synergy_list_changed_files`,
+`synergy_search_contacts`, `synergy_get_contact`, `synergy_list_issued_file_sets`, `synergy_get_issued_file_set`,
+`synergy_download_issue`. Four modify tools behind the flag: `synergy_move_file`, `synergy_copy_file`,
+`synergy_rename_file`, `synergy_create_job`.
+
+```
+$ pnpm test
+ Test Files  6 passed (6)
+      Tests  78 passed (78)
+```
+
+### Live check, read-only (new lines only)
+
+```
+$ pnpm live-check <job-id>
+get_job(<job-id>): 6 attributes
+list_changed_files(<job-id>, last 7 days): 708 files in 1416 ms
+get_file_history(<file-id>): 50 changes, 3 returned
+search_contacts("a"): 623 contacts, 3 returned
+get_contact(<contact-id>): 0 companies, 0 attributes
+list_issued_file_sets(<job-id>): 0 sets
+live check passed
+```
+
+### Live check, writes in the scratch folder (new lines only)
+
+```
+$ pnpm live-modify-check <scratch-folder-id>
+ok    copy within the folder under a new name
+ok    copy to a name that exists is refused: refused with ""mcp-live-check-<stamp>-copy.txt" already exists in the destination folder (file <id>). Choose another name."
+ok    rename the copy: now "mcp-live-check-<stamp>-renamed.txt", v2, checked out false, state None
+ok    rename to another extension is refused without change_extension: refused
+ok    move the copy into a new sub-folder: in sub-folder: true, v3, checked out false, state None
+ok    history of the copy: v3 moved, v2 renamed, v1 copied
+ok    delete the copy
+live modify check passed
+```
+
+All 21 steps of that run passed, the 13 from phase 2 included.
+
+### Live check, create job
+
+One sub-job was created under the test job, with the server owner's agreement; the owner removes it by hand, since
+the API has no route that deletes a job.
+
+```
+unknown choice refused: true
+created <job-id> mcp-live-check-<stamp>
+get_job: mcp-live-check-<stamp> | parent <parent-job-id> | attributes 4
+listed under parent: true
+```
+
+The first attempt failed with "Job Type is required but not defined!".
+
+### What the server taught us (phase 3)
+
+| Seen | What it means | Handling |
+|---|---|---|
+| `GET files/getChangedFiles` answered "Object reference not set" for every spelling of the query string in the spec | The route reads its parameters from a JSON **body on a GET** | `fetch` refuses a body on GET, so `SynergyHttp.getWithBody` sends this one call through Node's own HTTP client |
+| Contact search returned 623 contacts in one reply | The route has no paging | Paged locally, like the task list |
+| A copy starts at version 1 with a "copied" entry; rename and move each add a version | The copy does not carry the source's history | Stated in the copy tool's description ("as a new file") |
+| Create job with an empty attribute list: "Job Type is required but not defined!" | A job must carry the server's system job attributes; the web client loads them with their initial values and sends them all | The tool reads `Attributes/getSystemJobAttributes`, applies the values given by name, keeps initial values for the rest, and names any required attribute left empty |
+| "Issues" and "transmittals" are one area of the API (`issued-files`) | An issue is a release of an issued file set; the transmittal is its cover document | Three tools: list sets, describe a set or issue, download |
+
+### Methodology: a GET with a body
+
+HTTP allows a body on GET but gives it no meaning, and the `fetch` standard forbids sending one. This server's
+changed-files route nevertheless binds its model from the body. Rather than replace `fetch` everywhere, the HTTP class
+takes a second, narrow sender used by `getWithBody` only; both senders share the same error mapping (`checked`), so a
+401 or a timeout reads the same whichever path it took. In tests the second sender is pointed at the same fake as
+`fetch`, so the test asserts the method and the body the server would see.
+
+### Not done, or different from the plan (phase 3)
+
+- **Issued file set tools not run on real data.** The test job has no issued file sets: listing returned 0 sets, so
+  `synergy_get_issued_file_set` and `synergy_download_issue` are checked by unit tests against the spec's models only.
+- **Create job covers system job attributes only.** No categories, templates or cover image, and an address-type
+  attribute can only keep its initial value.
+- **Left out on purpose:** issuing a file set (it emails contacts), editing contacts, companies and contact lists,
+  editing issued file sets, batch move and copy, rolling a file back to an old version.
+- **Left in the scratch folder by the live run:** three more test files marked deleted and two more sub-folders.
+
 ## Not done, or different from the plan (phase 1)
 
 - **Custom attribute filters:** checked live for a standard attribute (`Version`) and one custom choice attribute.
