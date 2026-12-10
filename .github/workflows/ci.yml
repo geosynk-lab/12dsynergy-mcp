@@ -1,6 +1,8 @@
 # Checks every pull request and push to main. Publishing a GitHub release (Releases > Draft a new release, tag such
 # as v0.1.1, then "Publish release") publishes that version of @geosynk/12dsynergy-mcp to npm.
 #
+# It then lists that version in the MCP Registry.
+#
 # Publishing uses npm trusted publishing (OIDC): no npm token is stored in this repo. One-time setup on npmjs.com:
 # package @geosynk/12dsynergy-mcp > Settings > Trusted publisher > GitHub Actions: organisation geosynk-lab,
 # repository 12dsynergy-mcp, workflow ci.yml.
@@ -38,6 +40,8 @@ jobs:
     permissions:
       contents: read
       id-token: write # npm trusted publishing and provenance
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -65,3 +69,35 @@ jobs:
           # A pre-release tag (v1.2.0-beta.1) goes to the "next" channel, so it is not installed by default.
           # The package is built by its prepack script, after the version above is set.
           if [[ "${{ steps.version.outputs.version }}" == *-* ]]; then npm publish --tag next; else npm publish; fi
+
+  # Lists the released version in the MCP Registry (registry.modelcontextprotocol.io), which MCP clients and
+  # directories read. Signs in as this repository through GitHub OIDC, so no secret is stored. Skipped for pre-releases.
+  registry:
+    needs: release
+    if: ${{ !contains(needs.release.outputs.version, '-') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # sign in to the MCP Registry as this repository
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set the released version in server.json
+        env:
+          VERSION: ${{ needs.release.outputs.version }}
+        run: |
+          jq --arg v "$VERSION" '.version = $v | .packages[0].version = $v' server.json > server.tmp
+          mv server.tmp server.json
+      - name: Wait for npm to serve the new version
+        env:
+          VERSION: ${{ needs.release.outputs.version }}
+        run: |
+          for attempt in $(seq 1 30); do
+            if [ "$(npm view "@geosynk/12dsynergy-mcp@$VERSION" version 2>/dev/null)" = "$VERSION" ]; then exit 0; fi
+            sleep 10
+          done
+          echo "::error::npm did not serve $VERSION within 5 minutes"; exit 1
+      - name: Publish to the MCP Registry
+        run: |
+          curl -sSfL "https://github.com/modelcontextprotocol/registry/releases/latest/download/mcp-publisher_linux_amd64.tar.gz" | tar xz mcp-publisher
+          ./mcp-publisher login github-oidc
+          ./mcp-publisher publish

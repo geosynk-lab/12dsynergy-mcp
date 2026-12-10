@@ -1,6 +1,7 @@
 {
   "name": "@geosynk/12dsynergy-mcp",
   "version": "0.1.0",
+  "mcpName": "io.github.geosynk-lab/12dsynergy-mcp",
   "description": "MCP server for 12d Synergy: browse jobs and folders, search and download files, read tasks, contacts and issued file sets; optional upload and other changes.",
   "keywords": [
     "mcp",

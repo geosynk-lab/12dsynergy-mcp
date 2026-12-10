@@ -19,9 +19,8 @@ An MCP server for [12d Synergy](https://www.12dsynergy.com/). Give it your serve
 an AI client (Claude, Cursor, Copilot and others) can browse jobs and folders, search files, download them and read
 tasks, contacts and issued file sets. Anything that changes data is off until you turn it on.
 
-> **Status:** not yet published to npm. All three phases are built and checked against a 12d Synergy 5.1 server,
-> except two issued file set tools (`synergy_get_issued_file_set`, `synergy_download_issue`), which are unit-tested
-> only.
+> **Status:** published on npm. Every tool has been run against a 12d Synergy 5.1 server, except two issued file set
+> tools (`synergy_get_issued_file_set`, `synergy_download_issue`), which are unit-tested only.
 > See [implementation_plan.md](implementation_plan.md) and [walkthrough.md](walkthrough.md).
 
 - **Read-only by default:** modify tools do not exist for the AI client unless you set one flag.
@@ -33,7 +32,21 @@ tasks, contacts and issued file sets. Anything that changes data is off until yo
 
 ## 🚀 Install
 
-Add the server to your MCP client configuration:
+You need Node 20 or later, a 12d Synergy server on version 5 or later, and a [personal access token](#getting-a-token).
+There is nothing to download first: your MCP client starts the server with `npx`.
+
+### Claude Code
+
+```bash
+claude mcp add 12dsynergy \
+  -e SYNERGY_URL=https://your-server.12dsynergycloud.com \
+  -e SYNERGY_TOKEN=your-personal-access-token \
+  -- npx -y @geosynk/12dsynergy-mcp
+```
+
+### Claude Desktop, Cursor and other clients
+
+Add the server to the client's MCP configuration file, then restart the client:
 
 ```json
 {
@@ -50,7 +63,29 @@ Add the server to your MCP client configuration:
 }
 ```
 
-Requirements: Node 20 or later, and a 12d Synergy server on version 5 or later.
+| Client | Where the configuration lives |
+|---|---|
+| Claude Desktop | Settings > Developer > Edit Config (`claude_desktop_config.json`) |
+| Cursor | `~/.cursor/mcp.json`, or `.cursor/mcp.json` in a project |
+| VS Code | `.vscode/mcp.json`, with `"servers"` in place of `"mcpServers"` |
+| Others | Any client that runs a local (stdio) MCP server: command `npx`, arguments `-y @geosynk/12dsynergy-mcp` |
+
+### Check it works
+
+Ask the AI client to "check the 12d Synergy connection". It should answer with your server's version. If the server
+does not connect, the usual causes are a wrong `SYNERGY_URL` (use the root address, with nothing after the host name)
+or an expired token.
+
+### Allowing changes
+
+The server is read-only until you add `"SYNERGY_ALLOW_MODIFY": "true"` to the `env` block and restart the client. See
+[Safety](#-safety) before you do.
+
+### Updating
+
+`npx` keeps the version it first downloaded. To move to the newest release, use `@geosynk/12dsynergy-mcp@latest` as
+the package name in the arguments, then restart the client. To stay on one version, name it:
+`@geosynk/12dsynergy-mcp@0.1.1`.
 
 ### Getting a token
 
@@ -140,9 +175,9 @@ read on your machine, so turn it on only for clients you trust.
 
 | Phase | Scope | State |
 |---|---|---|
-| 1 | Read-only tools: jobs, folders, files, file search, download, tasks | built, not released |
-| 2 | Modify tools behind the flag: upload, folders, tasks, check-out, delete and restore | built, not released |
-| 3 | Job details, file history, changed files, contacts, issued file sets; move, copy, rename, create a job | built, not released |
+| 1 | Read-only tools: jobs, folders, files, file search, download, tasks | released |
+| 2 | Modify tools behind the flag: upload, folders, tasks, check-out, delete and restore | released |
+| 3 | Job details, file history, changed files, contacts, issued file sets; move, copy, rename, create a job | released |
 
 ---
 
