@@ -9,7 +9,9 @@
 
 # @geosynk/12dsynergy-mcp
 
-[![Status: in development](https://img.shields.io/badge/status-in%20development-orange.svg)](implementation_plan.md)
+[![npm](https://img.shields.io/npm/v/@geosynk/12dsynergy-mcp.svg)](https://www.npmjs.com/package/@geosynk/12dsynergy-mcp)
+[![CI](https://github.com/geosynk-lab/12dsynergy-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/geosynk-lab/12dsynergy-mcp/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Maintained by Geosynk](https://img.shields.io/badge/maintained%20by-Geosynk-f47c22.svg)](https://geosynk.com.au/)
 [![12d Synergy REST API](https://img.shields.io/badge/12d%20Synergy-REST%20API-0078d4.svg)](https://help.12dsynergy.com/docs/restapi)
 
@@ -24,7 +26,8 @@ tasks, contacts and issued file sets. Anything that changes data is off until yo
 
 - **Read-only by default:** modify tools do not exist for the AI client unless you set one flag.
 - **Runs on your machine:** the token stays in your own MCP client configuration.
-- **Not an official 12d product:** built and maintained by Geosynk on the 12d Synergy REST API.
+- **Not an official 12d product:** built and maintained by Geosynk on the 12d Synergy REST API. "12d" and
+  "12d Synergy" are trademarks of 12d Solutions Pty Ltd, used here only to say what this server connects to.
 
 ---
 
@@ -155,6 +158,15 @@ read on your machine, so turn it on only for clients you trust.
 
 `.env` is git-ignored; never commit a token. Run `pnpm build` before `pnpm live-check`, which starts the built server
 the way an MCP client would and calls every read tool once. Pass a job ID to choose the job: `pnpm live-check 93_1`.
+
+### Releasing
+
+Publish a GitHub release with a tag such as `v0.1.1`. CI runs the checks, sets the package version from the tag and
+publishes to npm. A pre-release tag such as `v0.2.0-beta.1` goes to the `next` channel.
+
+## License
+
+[MIT](LICENSE) © Geosynk
 
 ## Learn more
 

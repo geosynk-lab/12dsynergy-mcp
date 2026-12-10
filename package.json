@@ -1,7 +1,17 @@
 {
   "name": "@geosynk/12dsynergy-mcp",
   "version": "0.1.0",
-  "description": "MCP server for 12d Synergy: browse jobs and folders, search and download files, read tasks.",
+  "description": "MCP server for 12d Synergy: browse jobs and folders, search and download files, read tasks, contacts and issued file sets; optional upload and other changes.",
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "mcp-server",
+    "12d-synergy",
+    "12d",
+    "document-management",
+    "claude",
+    "ai"
+  ],
   "license": "MIT",
   "type": "module",
   "bin": {
@@ -9,7 +19,8 @@
   },
   "files": [
     "dist",
-    "README.md"
+    "README.md",
+    "LICENSE"
   ],
   "engines": {
     "node": ">=20"
@@ -17,6 +28,14 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/geosynk-lab/12dsynergy-mcp.git"
+  },
+  "homepage": "https://github.com/geosynk-lab/12dsynergy-mcp#readme",
+  "bugs": {
+    "url": "https://github.com/geosynk-lab/12dsynergy-mcp/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
   },
   "scripts": {
     "build": "tsup",
