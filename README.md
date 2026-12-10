@@ -1,8 +1,8 @@
 <p align="center">
   <a href="https://geosynk.com.au/" target="_blank" rel="noopener noreferrer">
     <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="assets/geosynk-logo-dark.svg" />
-      <img src="assets/geosynk-logo-light.svg" alt="Geosynk" width="380" />
+      <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/geosynk-lab/12dsynergy-mcp/main/assets/geosynk-logo-dark.svg" />
+      <img src="https://raw.githubusercontent.com/geosynk-lab/12dsynergy-mcp/main/assets/geosynk-logo-light.svg" alt="Geosynk" width="380" />
     </picture>
   </a>
 </p>
