@@ -208,6 +208,18 @@ describe("synergy_search_files", () => {
     "POST /api/v1/files/search": { json: page([file("900_1", "plan.pdf")], 40) },
   };
 
+  it("sends a bare extension with a wildcard in front, since the server finds nothing for a leading dot", async () => {
+    const { call, calls } = await connectTestClient(routes);
+    const sent = async (file_name: string) => {
+      calls.length = 0;
+      await call("synergy_search_files", { job_id: "93_1", file_name });
+      return (calls.find((c) => c.url.pathname === "/api/v1/files/search")?.body as { FileName: string }).FileName;
+    };
+    expect(await sent(".pdf")).toBe("*.pdf");
+    expect(await sent("plan.pdf")).toBe("plan.pdf");
+    expect(await sent("*.pdf")).toBe("*.pdf");
+  });
+
   it("sends the scope, name and resolved attribute filters", async () => {
     const { call, calls } = await connectTestClient(routes);
     const result = await call("synergy_search_files", {

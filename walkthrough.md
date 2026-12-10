@@ -323,6 +323,16 @@ takes a second, narrow sender used by `getWithBody` only; both senders share the
   editing issued file sets, batch move and copy, rolling a file back to an old version.
 - **Left in the scratch folder by the live run:** three more test files marked deleted and two more sub-folders.
 
+## End test in an MCP client
+
+Run by the server's owner from an MCP client, with the modify flag off: the connection check, a job's folder list, a
+file search in a folder, a file's history and download, and the files changed in the last week all returned correct
+results, and the client reported that it had no upload tool. One defect came out of it:
+
+| Seen | Cause | Change |
+|---|---|---|
+| A file search for `.pdf` returned nothing, while `pdf` returned 134 files | The server finds no file for a term that starts with a dot; `*.pdf` and `name.pdf` both work | A term that starts with a dot is sent with `*` in front; the tool description says `*` stands for any text |
+
 ## Not done, or different from the plan (phase 1)
 
 - **Custom attribute filters:** checked live for a standard attribute (`Version`) and one custom choice attribute.
