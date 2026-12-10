@@ -26,7 +26,7 @@ export function registerIssuedFileTools(server: McpServer, http: SynergyHttp, do
       title: "List issued file sets",
       description:
         "Lists a job's issued file sets, grouped by set type. An issued file set is a list of files that is released (issued) to contacts, usually with a transmittal.",
-      inputSchema: { job_id: z.string().describe("Job ID, e.g. 93_1.") },
+      inputSchema: { job_id: z.string().describe("Job ID, e.g. 100_1.") },
       annotations: { readOnlyHint: true },
     },
     ({ job_id }) =>

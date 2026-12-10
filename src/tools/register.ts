@@ -27,7 +27,7 @@ export function registerTools(server: McpServer, http: SynergyHttp, config: Conf
   // Tools that change the 12d Synergy server exist only when the user has opted in.
   // When this is off they are never registered, so an MCP client cannot see or call them.
   if (!config.allowModify) return;
-  registerModifyFileTools(server, http);
+  registerModifyFileTools(server, http, config.uploadDir);
   registerModifyFolderTools(server, http);
   registerModifyTaskTools(server, http);
   registerModifyJobTools(server, http);

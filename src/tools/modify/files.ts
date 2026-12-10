@@ -18,7 +18,7 @@ import { openLocalFile } from "../../util/localFile.js";
 import { toolResult } from "../result.js";
 import { shapeFile } from "../shapes.js";
 
-const fileId = z.string().describe("File ID, e.g. 5527001_1.");
+const fileId = z.string().describe("File ID, e.g. 30000_1.");
 const changeDescription = z.string().min(1).describe("Change description recorded in the file's history.");
 
 /** The file of this name in a folder, deleted ones included. 12d Synergy names are not case-sensitive. */
@@ -38,7 +38,7 @@ function expectAccepted(accepted: boolean, action: string): void {
     throw new Error(`The 12d Synergy server did not ${action}. Check the file's state and your permissions.`);
 }
 
-export function registerModifyFileTools(server: McpServer, http: SynergyHttp) {
+export function registerModifyFileTools(server: McpServer, http: SynergyHttp, uploadDir: string | undefined) {
   server.registerTool(
     "synergy_upload_file",
     {
@@ -46,7 +46,7 @@ export function registerModifyFileTools(server: McpServer, http: SynergyHttp) {
       description:
         "Uploads a file from this machine into a 12d Synergy folder. If a file of the same name is already there, the upload is refused unless new_version_if_exists is true, in which case it becomes that file's next version.",
       inputSchema: {
-        folder_id: z.string().describe("Destination folder ID, e.g. 327999_1."),
+        folder_id: z.string().describe("Destination folder ID, e.g. 2000_1."),
         local_path: z.string().describe("Full path of the file on this machine."),
         file_name: z.string().optional().describe("Name to give the file in 12d Synergy. Defaults to the local name."),
         description: changeDescription,
@@ -56,7 +56,7 @@ export function registerModifyFileTools(server: McpServer, http: SynergyHttp) {
     },
     ({ folder_id, local_path, file_name, description, new_version_if_exists }) =>
       toolResult(async () => {
-        const local = await openLocalFile(local_path);
+        const local = await openLocalFile(local_path, uploadDir);
         const fileName = file_name?.trim() || local.name;
         // The server itself never refuses a name that exists: it silently adds a version. So the check is made here.
         const existing = await findByName(http, folder_id, fileName);
@@ -116,7 +116,7 @@ export function registerModifyFileTools(server: McpServer, http: SynergyHttp) {
     },
     ({ file_id, local_path, description, keep_checked_out }) =>
       toolResult(async () => {
-        const [file, local] = await Promise.all([getFile(http, file_id), openLocalFile(local_path)]);
+        const [file, local] = await Promise.all([getFile(http, file_id), openLocalFile(local_path, uploadDir)]);
         const accepted = await checkInFile(
           http,
           file_id,
@@ -209,7 +209,7 @@ export function registerModifyFileTools(server: McpServer, http: SynergyHttp) {
         "Moves a file, with its versions and history, to another folder. Refused when the destination already has a file of that name.",
       inputSchema: {
         file_id: fileId,
-        folder_id: z.string().describe("Destination folder ID, e.g. 327999_1."),
+        folder_id: z.string().describe("Destination folder ID, e.g. 2000_1."),
         description: changeDescription,
       },
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },

@@ -29,7 +29,7 @@ export function registerContactTools(server: McpServer, http: SynergyHttp) {
     {
       title: "Get contact",
       description: "Returns a contact's details: name, email, companies and the attributes set on the contact.",
-      inputSchema: { contact_id: z.string().describe("Contact ID, e.g. 37_1.") },
+      inputSchema: { contact_id: z.string().describe("Contact ID, e.g. 40_1.") },
       annotations: { readOnlyHint: true },
     },
     ({ contact_id }) => toolResult(async () => shapeContactDetails(await getContact(http, contact_id))),

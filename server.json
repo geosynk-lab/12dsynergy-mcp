@@ -43,6 +43,13 @@
           "isRequired": false,
           "format": "filepath",
           "isSecret": false
+        },
+        {
+          "name": "SYNERGY_UPLOAD_DIR",
+          "description": "With the modify tools on, only files inside this folder can be uploaded. Recommended.",
+          "isRequired": false,
+          "format": "filepath",
+          "isSecret": false
         }
       ]
     }

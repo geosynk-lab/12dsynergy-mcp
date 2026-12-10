@@ -1,6 +1,7 @@
 # Walkthrough
 
-Evidence below is raw command output from 2026-12-10. Live checks ran against a 12d Synergy 5.1.7.956 test server.
+Evidence below is command output from 2026-12-10. Live checks ran against a 12d Synergy 5.1 test server. Counts, sizes and IDs that
+describe that server are replaced with `N` and placeholders.
 
 ## Phase 1 (read-only tools)
 
@@ -31,21 +32,21 @@ ESM ⚡️ Build success in 20ms
 
 ### Live check (read-only, real server)
 
-`pnpm live-check 93_1` starts the built server over stdio, as an MCP client does, and calls every tool once.
+`pnpm live-check 100_1` starts the built server over stdio, as an MCP client does, and calls every tool once.
 
 ```
 tools: synergy_server_info, synergy_search_jobs, synergy_list_job_items, synergy_list_folder, synergy_get_file, synergy_download_file, synergy_list_file_search_attributes, synergy_search_files, synergy_list_tasks
-server_info: version 5.1.7.956, modify tools off
-search_jobs: 184 jobs, 3 returned, next page 2
-list_job_items(93_1): 0 sub-jobs, 19 folders
-list_folder(327999_1): 16 sub-folders, 0 files, keys id/name/sub_folders/updated
-search_files(folder 327999_1, "pdf"): 7 files in 1867 ms
-search_files(+ Version > 1): 3 files
-get_file + download_file(7334439_1): v1, 83806 bytes saved under <download folder>
-list_file_search_attributes: 19 standard, 173 custom
-search_files(custom choice attribute #1 = its first value): 23 files
-get_file(5440162_1): 7 attributes, 0 change attributes
-list_tasks(93_1): 28 open tasks in 37508 ms; repeat call 1 ms
+server_info: version 5.1.x, modify tools off
+search_jobs: N jobs, 3 returned, next page 2
+list_job_items(100_1): N sub-jobs, N folders
+list_folder(2000_1): N sub-folders, N files, keys id/name/sub_folders/updated
+search_files(folder 2000_1, "pdf"): N files in N ms
+search_files(+ Version > 1): N files
+get_file + download_file(<file-id>): v1, N bytes saved under <download folder>
+list_file_search_attributes: N standard, N custom
+search_files(custom choice attribute #1 = its first value): N files
+get_file(<file-id>): N attributes, N change attributes
+list_tasks(100_1): N open tasks in N ms; repeat call N ms
 live check passed
 ```
 
@@ -65,10 +66,10 @@ These were found by calling the server and by reading the API spec the server pu
 | A file's attribute values are wrapped as `{ _value, enum_id, value_id }` | `synergy_get_file` returns plain name and value pairs |
 | The API browser and its spec are public, and return an error when a token is sent | The spec was read without a token |
 | File search needs a scope; without `LimitID` it returns a 500 error | The tool requires exactly one of `job_id` or `folder_id` |
-| `LimitID` must be the object form (`_id`, `_server_id`, `IDString`), not just the string | `toEntityId` converts `93_1` and rejects anything else before a request is sent |
+| `LimitID` must be the object form (`_id`, `_server_id`, `IDString`), not just the string | `toEntityId` converts `100_1` and rejects anything else before a request is sent |
 | An unfiltered search of a whole job did not finish in 60 seconds; a name search took 25 seconds | 120-second timeout; the tool description tells the model to narrow the search |
 | The documented task search returned nothing for the test job | `synergy_list_tasks` uses the task list route instead |
-| The task list route has no paging: one job returned 1,017 tasks as an 11 MB tree in about 40 seconds | Tasks are flattened, kept for five minutes, and paged and filtered locally |
+| The task list route has no paging: a job with many tasks comes back as one large tree, which can take most of a minute | Tasks are flattened, kept for five minutes, and paged and filtered locally |
 
 ## Methodology
 
@@ -179,8 +180,8 @@ The first run failed on 6 of 13 steps. What it showed, and what changed:
 The task tools, run on their own (the job ID is replaced here):
 
 ```
-$ pnpm live-modify-check <scratch-folder-id> --tasks <job-id> Generic --tasks-only
-      task <id>, listed: type Generic, state Not Started
+$ pnpm live-modify-check <scratch-folder-id> --tasks <job-id> <task-type> --tasks-only
+      task <id>, listed: type <task-type>, state <initial state>
 ok    create a task
 ok    delete the task: still listed: false
 live modify check passed
@@ -256,11 +257,11 @@ $ pnpm test
 
 ```
 $ pnpm live-check <job-id>
-get_job(<job-id>): 6 attributes
-list_changed_files(<job-id>, last 7 days): 708 files in 1416 ms
-get_file_history(<file-id>): 50 changes, 3 returned
-search_contacts("a"): 623 contacts, 3 returned
-get_contact(<contact-id>): 0 companies, 0 attributes
+get_job(<job-id>): N attributes
+list_changed_files(<job-id>, last 7 days): N files in N ms
+get_file_history(<file-id>): N changes, 3 returned
+search_contacts("a"): N contacts, 3 returned
+get_contact(<contact-id>): N companies, N attributes
 list_issued_file_sets(<job-id>): 0 sets
 live check passed
 ```
@@ -300,7 +301,7 @@ The first attempt failed with "Job Type is required but not defined!".
 | Seen | What it means | Handling |
 |---|---|---|
 | `GET files/getChangedFiles` answered "Object reference not set" for every spelling of the query string in the spec | The route reads its parameters from a JSON **body on a GET** | `fetch` refuses a body on GET, so `SynergyHttp.getWithBody` sends this one call through Node's own HTTP client |
-| Contact search returned 623 contacts in one reply | The route has no paging | Paged locally, like the task list |
+| Contact search returned every match in one reply, hundreds for a single letter | The route has no paging | Paged locally, like the task list |
 | A copy starts at version 1 with a "copied" entry; rename and move each add a version | The copy does not carry the source's history | Stated in the copy tool's description ("as a new file") |
 | Create job with an empty attribute list: "Job Type is required but not defined!" | A job must carry the server's system job attributes; the web client loads them with their initial values and sends them all | The tool reads `Attributes/getSystemJobAttributes`, applies the values given by name, keeps initial values for the rest, and names any required attribute left empty |
 | "Issues" and "transmittals" are one area of the API (`issued-files`) | An issue is a release of an issued file set; the transmittal is its cover document | Three tools: list sets, describe a set or issue, download |
@@ -331,10 +332,10 @@ results, and the client reported that it had no upload tool. One defect came out
 
 | Seen | Cause | Change |
 |---|---|---|
-| A file search for `.pdf` returned nothing, while `pdf` returned 134 files | The server finds no file for a term that starts with a dot; `*.pdf` and `name.pdf` both work | A term that starts with a dot is sent with `*` in front; the tool description says `*` stands for any text |
+| A file search for `.pdf` returned nothing, while `pdf` found files | The server finds no file for a term that starts with a dot; `*.pdf` and `name.pdf` both work | A term that starts with a dot is sent with `*` in front; the tool description says `*` stands for any text |
 
 A second run with `SYNERGY_ALLOW_MODIFY=true` showed the modify tools in the client, the connection check reporting
-them on, and the `.pdf` search returning 134 files with the fix. From an MCP client session, a small file was then
+them on, and the `.pdf` search finding the files with the fix. From an MCP client session, a small file was then
 uploaded to the scratch folder, renamed and deleted; its history read back as `v3 deleted, v2 renamed, v1 added`.
 
 ## Not done, or different from the plan (phase 1)

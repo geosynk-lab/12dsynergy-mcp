@@ -29,6 +29,8 @@ An MCP server that lets an AI client work with a 12d Synergy server. The user su
 | `SYNERGY_TOKEN` | yes | none | Personal access token |
 | `SYNERGY_ALLOW_MODIFY` | no | `false` | Registers the modify tools when `true` |
 | `SYNERGY_DOWNLOAD_DIR` | no | `~/12dsynergy-downloads` | Where downloads are saved |
+| `SYNERGY_UPLOAD_DIR` | no | none | Limits uploads to files inside this folder |
+| `SYNERGY_ALLOW_HTTP` | no | `false` | Allows an `http://` address; refused otherwise, except on localhost |
 
 Startup behaviour:
 
@@ -70,7 +72,7 @@ Design rules:
 
 - **All server calls go through `client/`.** Tools never build URLs. This is the seam that lets a later server version swap an endpoint without touching the tools.
 - **Tools return compact, shaped results**, not raw API responses. Lists are capped at 25 items by default with the total count and the next page number.
-- **IDs are passed as the server's ID strings** (for example `93_1`), exactly as the API returns them.
+- **IDs are passed as the server's ID strings** (for example `100_1`), exactly as the API returns them.
 - **Errors are mapped to plain messages**: 401 (token invalid or expired), 403 (no permission), 404 (not found), anything else with the status and the server's message.
 
 ## 5. Tools

@@ -14,7 +14,7 @@ export function registerTaskTools(server: McpServer, http: SynergyHttp) {
       description:
         "Lists the tasks of a job, open tasks only unless include_closed is set. The first call for a job can take up to a minute on a job with many tasks; further calls within five minutes are fast.",
       inputSchema: {
-        job_id: z.string().describe("Job ID, e.g. 93_1."),
+        job_id: z.string().describe("Job ID, e.g. 100_1."),
         include_closed: z.boolean().default(false).describe("Also list closed tasks."),
         name: z.string().optional().describe("Only tasks whose name contains this text."),
         ...pagingInput,

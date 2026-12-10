@@ -48,8 +48,8 @@ export function registerSearchTools(server: McpServer, http: SynergyHttp) {
       description:
         "Searches files inside one job or one folder by file name, content text and attribute filters. Give exactly one of job_id or folder_id. Searching a large job can take up to a minute; a file name or a folder scope makes it faster.",
       inputSchema: {
-        job_id: z.string().optional().describe("Search within this job, e.g. 93_1."),
-        folder_id: z.string().optional().describe("Search within this folder, e.g. 327999_1."),
+        job_id: z.string().optional().describe("Search within this job, e.g. 100_1."),
+        folder_id: z.string().optional().describe("Search within this folder, e.g. 2000_1."),
         include_sub_levels: z.boolean().default(true).describe("Also search sub-jobs or sub-folders."),
         file_name: z
           .string()

@@ -14,7 +14,7 @@ export function registerFolderTools(server: McpServer, http: SynergyHttp) {
       description:
         "Lists a folder's sub-folders and its files. Files are paged; sub-folders are returned in full on every page.",
       inputSchema: {
-        folder_id: z.string().describe("Folder ID, e.g. 327999_1."),
+        folder_id: z.string().describe("Folder ID, e.g. 2000_1."),
         filter: z.string().optional().describe("Only files whose name contains this text."),
         include_deleted: z.boolean().default(false).describe("Also list deleted files."),
         ...pagingInput,

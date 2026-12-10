@@ -12,7 +12,7 @@ export function registerModifyTaskTools(server: McpServer, http: SynergyHttp) {
       description:
         "Creates a task in a job, in the first initial state of its task type. If task_type is wrong or missing, the error lists the task types available.",
       inputSchema: {
-        job_id: z.string().describe("Job ID, e.g. 93_1."),
+        job_id: z.string().describe("Job ID, e.g. 100_1."),
         name: z.string().min(1).describe("Task name."),
         description: z.string().default("").describe("Task description."),
         task_type: z.string().optional().describe("Name of the task type."),

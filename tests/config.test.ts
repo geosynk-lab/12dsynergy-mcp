@@ -26,6 +26,19 @@ describe("loadConfig", () => {
     expect(() => loadConfig({ ...base, SYNERGY_URL: "ftp://x.example.com" })).toThrow(ConfigError);
   });
 
+  it("refuses plain http, which would send the token unencrypted, unless local or asked for", () => {
+    const http = { ...base, SYNERGY_URL: "http://synergy.example.com" };
+    expect(() => loadConfig(http)).toThrow(/send your token unencrypted/);
+    expect(loadConfig({ ...http, SYNERGY_ALLOW_HTTP: "true" }).url).toBe("http://synergy.example.com");
+    expect(loadConfig({ ...base, SYNERGY_URL: "http://localhost:8080" }).url).toBe("http://localhost:8080");
+    expect(loadConfig({ ...base, SYNERGY_URL: "http://127.0.0.1:8080" }).url).toBe("http://127.0.0.1:8080");
+  });
+
+  it("has no upload folder limit unless one is set", () => {
+    expect(loadConfig(base).uploadDir).toBeUndefined();
+    expect(loadConfig({ ...base, SYNERGY_UPLOAD_DIR: "/data/outbox/" }).uploadDir).toBe("/data/outbox");
+  });
+
   it("defaults the download folder and accepts an override", () => {
     expect(loadConfig(base).downloadDir).toMatch(/12dsynergy-downloads$/);
     expect(loadConfig({ ...base, SYNERGY_DOWNLOAD_DIR: "/data/out" }).downloadDir).toBe("/data/out");

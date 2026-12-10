@@ -34,7 +34,7 @@ export function registerJobTools(server: McpServer, http: SynergyHttp) {
     {
       title: "Get job",
       description: "Returns a job's details: name, description, path, who created it and when, and its attributes.",
-      inputSchema: { job_id: z.string().describe("Job ID, e.g. 93_1.") },
+      inputSchema: { job_id: z.string().describe("Job ID, e.g. 100_1.") },
       annotations: { readOnlyHint: true },
     },
     ({ job_id }) => toolResult(async () => shapeJobDetails(await getJob(http, job_id))),
@@ -46,7 +46,7 @@ export function registerJobTools(server: McpServer, http: SynergyHttp) {
       title: "List job items",
       description:
         "Lists the sub-jobs and top-level folders of a job. Use synergy_list_folder with a folder ID to see files.",
-      inputSchema: { job_id: z.string().describe("Job ID, e.g. 93_1.") },
+      inputSchema: { job_id: z.string().describe("Job ID, e.g. 100_1.") },
       annotations: { readOnlyHint: true },
     },
     ({ job_id }) =>

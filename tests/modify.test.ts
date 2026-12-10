@@ -1,4 +1,4 @@
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -162,6 +162,32 @@ describe("synergy_upload_file", () => {
     expect(calls).toHaveLength(0);
   });
 
+  it("with an upload folder set, uploads only files inside it, links resolved", async () => {
+    const outbox = path.join(dir, "outbox");
+    await mkdir(outbox, { recursive: true });
+    const inside = path.join(outbox, "ok.pdf");
+    await writeFile(inside, "fine");
+    const link = path.join(outbox, "link.pdf");
+    await symlink(localFile, link).catch(() => undefined);
+    const { call, calls } = await connectTestClient(
+      { ...uploadRoutes, "GET /api/v1/files/900_1": { json: fileRecord } },
+      { ...on, uploadDir: outbox },
+    );
+    const upload = (local_path: string) =>
+      call("synergy_upload_file", { folder_id: "500_1", local_path, description: "x" });
+
+    expect((await upload(localFile)).text).toMatch(
+      /Uploads are limited to files inside .*outbox \(SYNERGY_UPLOAD_DIR\)/,
+    );
+    expect((await upload(link)).text).toMatch(/is outside it/);
+    expect((await upload(path.join(outbox, "..", "local name.pdf"))).text).toMatch(/is outside it/);
+    expect(calls.some((c) => c.form)).toBe(false);
+
+    expect((await upload(inside)).data).toMatchObject({ uploaded: true, file_name: "ok.pdf" });
+    const checkIn = await call("synergy_checkin_file", { file_id: "900_1", local_path: localFile, description: "x" });
+    expect(checkIn.text).toMatch(/is outside it/);
+  });
+
   it("reports a refusal when the server answers false", async () => {
     const { call } = await connectTestClient({ ...emptyFolder, "POST /api/v1/files/upload": { json: false } }, on);
     const result = await call("synergy_upload_file", { folder_id: "500_1", local_path: localFile, description: "x" });
@@ -253,7 +279,7 @@ describe("synergy_create_folder", () => {
     const { call, calls } = await connectTestClient(
       {
         "GET /api/v1/folders/500_1/items": {
-          json: { FolderID: id("500_1"), ParentFolderID: null, JobID: id("93_1"), SubFolders: [] },
+          json: { FolderID: id("500_1"), ParentFolderID: null, JobID: id("100_1"), SubFolders: [] },
         },
         "POST /api/v1/folders/create": { json: id("777_1") },
       },
@@ -261,19 +287,19 @@ describe("synergy_create_folder", () => {
     );
     const result = await call("synergy_create_folder", { name: "05 Survey", parent_folder_id: "500_1" });
     expect(calls.find((c) => c.method === "POST")?.body).toMatchObject({
-      job_id: { IDString: "93_1" },
+      job_id: { IDString: "100_1" },
       parent_folder_id: { IDString: "500_1" },
       folder_name: "05 Survey",
       inherit_permission: true,
     });
-    expect(result.data).toMatchObject({ created: true, folder_id: "777_1", job_id: "93_1" });
+    expect(result.data).toMatchObject({ created: true, folder_id: "777_1", job_id: "100_1" });
   });
 
   it("creates a top-level folder from a job ID alone, and needs one of the two", async () => {
     const { call, calls } = await connectTestClient({ "POST /api/v1/folders/create": { json: id("778_1") } }, on);
-    await call("synergy_create_folder", { name: "Top", job_id: "93_1" });
+    await call("synergy_create_folder", { name: "Top", job_id: "100_1" });
     expect(calls.find((c) => c.method === "POST")?.body).toMatchObject({
-      job_id: { IDString: "93_1" },
+      job_id: { IDString: "100_1" },
       parent_folder_id: null,
     });
     expect((await call("synergy_create_folder", { name: "Nowhere" })).text).toMatch(/parent_folder_id, or job_id/);
@@ -299,14 +325,14 @@ describe("tasks", () => {
 
   it("creates a task in the first initial state of the named type", async () => {
     const { call, calls } = await connectTestClient(routes, on);
-    const result = await call("synergy_create_task", { job_id: "93_1", name: "Confirm levels", task_type: "rfi" });
+    const result = await call("synergy_create_task", { job_id: "100_1", name: "Confirm levels", task_type: "rfi" });
     expect(
       calls.find((c) => c.url.pathname.endsWith("getInitialTaskStates"))?.url.searchParams.get("task_type_id"),
     ).toBe("3_1");
     expect(calls.find((c) => c.method === "POST")?.body).toEqual({
       name: "Confirm levels",
       description: "",
-      project_id: { _id: 93, _server_id: 1, _server_guid: TEST_SERVER_GUID, IDString: "93_1" },
+      project_id: { _id: 100, _server_id: 1, _server_guid: TEST_SERVER_GUID, IDString: "100_1" },
       task_type_id: id("3_1"),
       task_state: { id: id("20_1"), name: "New" },
       parent_item_id: null,
@@ -316,10 +342,10 @@ describe("tasks", () => {
 
   it("lists the task types when the type is missing or unknown", async () => {
     const { call, calls } = await connectTestClient(routes, on);
-    expect((await call("synergy_create_task", { job_id: "93_1", name: "x" })).text).toBe(
+    expect((await call("synergy_create_task", { job_id: "100_1", name: "x" })).text).toBe(
       "Give a task_type. Available: RFI, Action.",
     );
-    expect((await call("synergy_create_task", { job_id: "93_1", name: "x", task_type: "Defect" })).text).toMatch(
+    expect((await call("synergy_create_task", { job_id: "100_1", name: "x", task_type: "Defect" })).text).toMatch(
       /No task type is named "Defect"/,
     );
     expect(calls.some((c) => c.method === "POST")).toBe(false);
@@ -327,13 +353,13 @@ describe("tasks", () => {
 
   it("deletes a task with a reason, and the next listing is fetched fresh", async () => {
     const { call, calls } = await connectTestClient(routes, on);
-    await call("synergy_list_tasks", { job_id: "93_1" });
+    await call("synergy_list_tasks", { job_id: "100_1" });
     const result = await call("synergy_delete_task", { task_id: "4410_1", reason: "Duplicate" });
     const request = calls.find((c) => c.method === "DELETE");
     expect(request?.url.searchParams.get("task_id")).toBe("4410_1");
     expect(request?.url.searchParams.get("description")).toBe("Duplicate");
     expect(result.data).toEqual({ deleted: true, task_id: "4410_1" });
-    await call("synergy_list_tasks", { job_id: "93_1" });
+    await call("synergy_list_tasks", { job_id: "100_1" });
     expect(calls.filter((c) => c.url.pathname.endsWith("getTaskList"))).toHaveLength(2);
   });
 });

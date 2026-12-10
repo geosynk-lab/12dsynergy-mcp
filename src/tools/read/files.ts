@@ -14,7 +14,7 @@ export function registerFileTools(server: McpServer, http: SynergyHttp, download
       title: "Get file",
       description:
         "Returns a file's details: name, path, state, latest version, size, who last changed it, and the attributes set on it.",
-      inputSchema: { file_id: z.string().describe("File ID, e.g. 5527001_1.") },
+      inputSchema: { file_id: z.string().describe("File ID, e.g. 30000_1.") },
       annotations: { readOnlyHint: true },
     },
     ({ file_id }) => toolResult(async () => shapeFileDetails(await getFile(http, file_id))),
@@ -27,7 +27,7 @@ export function registerFileTools(server: McpServer, http: SynergyHttp, download
       description:
         "Downloads one version of a file to the local download folder and returns the saved path. Does not return the file's content.",
       inputSchema: {
-        file_id: z.string().describe("File ID, e.g. 5527001_1."),
+        file_id: z.string().describe("File ID, e.g. 30000_1."),
         version: z.number().int().min(1).optional().describe("Version to download. Defaults to the latest."),
       },
       // Reads from the server, but writes a file on this machine.
@@ -57,7 +57,7 @@ export function registerFileTools(server: McpServer, http: SynergyHttp, download
       title: "Get file history",
       description:
         "Lists the changes made to a file, newest first: version, kind of change, who, when (UTC) and the change description.",
-      inputSchema: { file_id: z.string().describe("File ID, e.g. 5527001_1."), ...pagingInput },
+      inputSchema: { file_id: z.string().describe("File ID, e.g. 30000_1."), ...pagingInput },
       annotations: { readOnlyHint: true },
     },
     ({ file_id, page, page_size }) =>
@@ -74,8 +74,8 @@ export function registerFileTools(server: McpServer, http: SynergyHttp, download
       description:
         "Lists the files added, changed, deleted, moved or renamed since a date, in a job or in a folder. Give job_id or folder_id. A file changed more than once is listed once, with its latest change.",
       inputSchema: {
-        job_id: z.string().optional().describe("Job ID, e.g. 93_1."),
-        folder_id: z.string().optional().describe("Folder ID, e.g. 327999_1."),
+        job_id: z.string().optional().describe("Job ID, e.g. 100_1."),
+        folder_id: z.string().optional().describe("Folder ID, e.g. 2000_1."),
         since: z
           .string()
           .describe("Date or date and time to list changes from, e.g. 2026-03-01 or 2026-03-01T09:00:00Z."),

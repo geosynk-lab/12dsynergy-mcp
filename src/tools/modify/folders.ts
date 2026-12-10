@@ -13,8 +13,8 @@ export function registerModifyFolderTools(server: McpServer, http: SynergyHttp) 
         "Creates a folder inside another folder, or at the top level of a job. Give parent_folder_id, or job_id for a top-level folder. The new folder inherits its parent's permissions, attributes and naming rules.",
       inputSchema: {
         name: z.string().min(1).describe("Name of the new folder."),
-        parent_folder_id: z.string().optional().describe("Folder to create it in, e.g. 327999_1."),
-        job_id: z.string().optional().describe("Job to create a top-level folder in, e.g. 93_1."),
+        parent_folder_id: z.string().optional().describe("Folder to create it in, e.g. 2000_1."),
+        job_id: z.string().optional().describe("Job to create a top-level folder in, e.g. 100_1."),
       },
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
     },

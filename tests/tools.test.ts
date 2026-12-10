@@ -22,7 +22,7 @@ const folder = (idString: string, name: string) => ({
   ID: id(idString),
   Name: name,
   ParentFolderID: null,
-  JobID: id("93_1"),
+  JobID: id("100_1"),
   NoOfSubFolders: 2,
   UpdatedOn: "2026-02-02T00:00:00",
 });
@@ -119,11 +119,11 @@ describe("synergy_search_jobs", () => {
 describe("synergy_list_job_items", () => {
   it("lists sub-jobs and folders", async () => {
     const { call } = await connectTestClient({
-      "GET /api/v1/jobs/93_1/items": {
+      "GET /api/v1/jobs/100_1/items": {
         json: { SubJobs: [job("94_1", "Child")], SubFolders: [folder("500_1", "01 Design")] },
       },
     });
-    const result = await call("synergy_list_job_items", { job_id: "93_1" });
+    const result = await call("synergy_list_job_items", { job_id: "100_1" });
     expect(result.data.sub_jobs).toHaveLength(1);
     expect(result.data.folders).toEqual([
       { id: "500_1", name: "01 Design", sub_folders: 2, updated: "2026-02-02T00:00:00" },
@@ -134,7 +134,7 @@ describe("synergy_list_job_items", () => {
 describe("synergy_list_folder", () => {
   const routes = {
     "GET /api/v1/folders/500_1/items": {
-      json: { FolderID: id("500_1"), ParentFolderID: null, JobID: id("93_1"), SubFolders: [folder("501_1", "Sub")] },
+      json: { FolderID: id("500_1"), ParentFolderID: null, JobID: id("100_1"), SubFolders: [folder("501_1", "Sub")] },
     },
     "GET /api/v1/folders/500_1/files": { json: page([file("900_1", "notes.txt")]) },
   };
@@ -146,7 +146,7 @@ describe("synergy_list_folder", () => {
     expect(filesCall?.url.searchParams.get("show_deleted_files")).toBe("false");
     expect(filesCall?.url.searchParams.get("filter")).toBe("notes");
     expect(filesCall?.url.searchParams.get("page_size")).toBe("25");
-    expect(result.data.job_id).toBe("93_1");
+    expect(result.data.job_id).toBe("100_1");
     expect(result.data.sub_folders).toHaveLength(1);
     expect(result.data.files.items[0]).toMatchObject({
       id: "900_1",
@@ -212,7 +212,7 @@ describe("synergy_search_files", () => {
     const { call, calls } = await connectTestClient(routes);
     const sent = async (file_name: string) => {
       calls.length = 0;
-      await call("synergy_search_files", { job_id: "93_1", file_name });
+      await call("synergy_search_files", { job_id: "100_1", file_name });
       return (calls.find((c) => c.url.pathname === "/api/v1/files/search")?.body as { FileName: string }).FileName;
     };
     expect(await sent(".pdf")).toBe("*.pdf");
@@ -223,7 +223,7 @@ describe("synergy_search_files", () => {
   it("sends the scope, name and resolved attribute filters", async () => {
     const { call, calls } = await connectTestClient(routes);
     const result = await call("synergy_search_files", {
-      job_id: "93_1",
+      job_id: "100_1",
       file_name: "plan",
       filters: [{ attribute: "version", operator: ">", value: 1 }],
     });
@@ -234,7 +234,7 @@ describe("synergy_search_files", () => {
       FileName: "plan",
       Contents: "",
       LimitSearchTo: 2,
-      LimitID: { _id: 93, _server_id: 1, IDString: "93_1" },
+      LimitID: { _id: 100, _server_id: 1, IDString: "100_1" },
       ShowDeletedFiles: false,
     });
     expect(body["Attributes"]).toEqual([
@@ -253,14 +253,14 @@ describe("synergy_search_files", () => {
   it("needs exactly one scope", async () => {
     const { call, calls } = await connectTestClient(routes);
     expect((await call("synergy_search_files", {})).text).toMatch(/exactly one of job_id or folder_id/);
-    expect((await call("synergy_search_files", { job_id: "93_1", folder_id: "500_1" })).isError).toBe(true);
+    expect((await call("synergy_search_files", { job_id: "100_1", folder_id: "500_1" })).isError).toBe(true);
     expect(calls).toHaveLength(0);
   });
 
   it("explains an unknown attribute and a malformed ID without searching", async () => {
     const { call, calls } = await connectTestClient(routes);
     const unknown = await call("synergy_search_files", {
-      job_id: "93_1",
+      job_id: "100_1",
       filters: [{ attribute: "Colour", value: "red" }],
     });
     expect(unknown.text).toMatch(/No searchable attribute is named "Colour"/);
@@ -318,7 +318,7 @@ describe("custom attributes", () => {
 
   it("sends a choice filter as the choice record, matched by its text", async () => {
     const { call, calls } = await connectTestClient(routes);
-    await call("synergy_search_files", { job_id: "93_1", filters: [{ attribute: "discipline", value: "civil" }] });
+    await call("synergy_search_files", { job_id: "100_1", filters: [{ attribute: "discipline", value: "civil" }] });
     const body = calls.find((c) => c.url.pathname === "/api/v1/files/search")?.body as {
       Attributes: { Value: unknown }[];
     };
@@ -328,7 +328,7 @@ describe("custom attributes", () => {
   it("names the allowed values when a choice does not exist", async () => {
     const { call, calls } = await connectTestClient(routes);
     const result = await call("synergy_search_files", {
-      job_id: "93_1",
+      job_id: "100_1",
       filters: [{ attribute: "Discipline", value: "Marine" }],
     });
     expect(result.text).toBe(
@@ -391,7 +391,7 @@ describe("synergy_list_tasks", () => {
 
   it("flattens the task tree and hides closed tasks by default", async () => {
     const { call } = await connectTestClient(routes);
-    const result = await call("synergy_list_tasks", { job_id: "93_1" });
+    const result = await call("synergy_list_tasks", { job_id: "100_1" });
     expect(result.data.total_items).toBe(2);
     expect(result.data.items[1]).toMatchObject({
       id: "2_1",
@@ -404,9 +404,9 @@ describe("synergy_list_tasks", () => {
 
   it("filters by name, pages locally and fetches the job's tasks only once", async () => {
     const { call, calls } = await connectTestClient(routes);
-    const all = await call("synergy_list_tasks", { job_id: "93_1", include_closed: true, page_size: 2 });
+    const all = await call("synergy_list_tasks", { job_id: "100_1", include_closed: true, page_size: 2 });
     expect(all.data).toMatchObject({ total_items: 3, total_pages: 2, next_page: 2 });
-    const named = await call("synergy_list_tasks", { job_id: "93_1", include_closed: true, name: "closed" });
+    const named = await call("synergy_list_tasks", { job_id: "100_1", include_closed: true, name: "closed" });
     expect(named.data.items.map((t: { id: string }) => t.id)).toEqual(["3_1"]);
     expect(calls).toHaveLength(1);
   });

@@ -14,7 +14,7 @@ const fileRecord = {
   IsCheckedOut: false,
 };
 const contact = {
-  id: id("37_1"),
+  id: id("40_1"),
   first_name: "Ada",
   last_name: "Lee",
   email: "ada@example.com",
@@ -31,7 +31,7 @@ afterAll(() => rm(downloadDir, { recursive: true, force: true }));
 describe("synergy_get_job", () => {
   it("returns the job with its attributes as plain values", async () => {
     const job = {
-      ID: id("93_1"),
+      ID: id("100_1"),
       Name: "Bridge",
       Description: "",
       NoOfChildren: 0,
@@ -43,11 +43,11 @@ describe("synergy_get_job", () => {
         { name: "empty", display_name: null, value: null },
       ],
     };
-    const { call, calls } = await connectTestClient({ "GET /api/v1/jobs/93_1": { json: job } });
-    const result = await call("synergy_get_job", { job_id: "93_1" });
+    const { call, calls } = await connectTestClient({ "GET /api/v1/jobs/100_1": { json: job } });
+    const result = await call("synergy_get_job", { job_id: "100_1" });
     expect(calls[0]?.url.searchParams.get("retrieve_attributes")).toBe("true");
     expect(result.data).toMatchObject({
-      id: "93_1",
+      id: "100_1",
       created_by: "Ada Lee",
       attributes: [
         { name: "Stage", value: "Design" },
@@ -100,7 +100,7 @@ describe("file history and changed files", () => {
         ChangeTime: "2026-03-02T00:00:00",
         ChangeType: 3,
         ParentFolderId: id("500_1"),
-        ParentJobId: id("93_1"),
+        ParentJobId: id("100_1"),
       },
     ]);
     const { call, calls } = await connectTestClient({ "GET /api/v1/files/getChangedFiles": { json: changed } });
@@ -121,7 +121,7 @@ describe("file history and changed files", () => {
         change: "deleted",
         changed: "2026-03-02T00:00:00",
         folder_id: "500_1",
-        job_id: "93_1",
+        job_id: "100_1",
       },
     ]);
   });
@@ -130,9 +130,9 @@ describe("file history and changed files", () => {
     const { call, calls } = await connectTestClient({});
     expect((await call("synergy_list_changed_files", { since: "2026-03-01" })).text).toMatch(/job_id or folder_id/);
     expect(
-      (await call("synergy_list_changed_files", { job_id: "93_1", folder_id: "500_1", since: "2026-03-01" })).text,
+      (await call("synergy_list_changed_files", { job_id: "100_1", folder_id: "500_1", since: "2026-03-01" })).text,
     ).toMatch(/one of the two/);
-    expect((await call("synergy_list_changed_files", { job_id: "93_1", since: "last week" })).text).toMatch(
+    expect((await call("synergy_list_changed_files", { job_id: "100_1", since: "last week" })).text).toMatch(
       /not a date/,
     );
     expect(calls).toHaveLength(0);
@@ -163,8 +163,8 @@ describe("contacts", () => {
       companies: [{ id: id("4_1"), name: "Acme" }],
       attributes: [{ name: "role", display_name: "Role", value: { _value: "Surveyor" } }],
     };
-    const { call } = await connectTestClient({ "GET /api/v1/Contacts/37_1": { json: details } });
-    expect((await call("synergy_get_contact", { contact_id: "37_1" })).data).toMatchObject({
+    const { call } = await connectTestClient({ "GET /api/v1/Contacts/40_1": { json: details } });
+    expect((await call("synergy_get_contact", { contact_id: "40_1" })).data).toMatchObject({
       name: "Ada Lee",
       companies: [{ id: "4_1", name: "Acme" }],
       attributes: [{ name: "Role", value: "Surveyor" }],
@@ -226,7 +226,7 @@ describe("issued file sets", () => {
 
   it("lists a job's sets by type, asking only for types that have sets", async () => {
     const { call, calls } = await connectTestClient(routes);
-    const result = await call("synergy_list_issued_file_sets", { job_id: "93_1" });
+    const result = await call("synergy_list_issued_file_sets", { job_id: "100_1" });
     expect(result.data).toMatchObject({
       total_sets: 1,
       types: [
@@ -395,11 +395,11 @@ describe("synergy_create_job", () => {
 
   it("creates a sub-job that inherits from its parent, with the server's initial attribute values", async () => {
     const { call, calls } = await connectTestClient(routes([jobType, client_]), on);
-    const result = await call("synergy_create_job", { name: "Stage 2", parent_job_id: "93_1" });
+    const result = await call("synergy_create_job", { name: "Stage 2", parent_job_id: "100_1" });
     expect(posted(calls)).toMatchObject({
       JobName: "Stage 2",
       JobDescription: "",
-      ParentJobId: { IDString: "93_1", _server_guid: TEST_SERVER_GUID },
+      ParentJobId: { IDString: "100_1", _server_guid: TEST_SERVER_GUID },
       InheritsPermissions: true,
       InheritsFileNamingRules: true,
       Attributes: [
@@ -407,7 +407,7 @@ describe("synergy_create_job", () => {
         { attribute_id: id("12_1"), type: 0, value: null },
       ],
     });
-    expect(result.data).toEqual({ created: true, job_id: "120_1", name: "Stage 2", parent_job_id: "93_1" });
+    expect(result.data).toEqual({ created: true, job_id: "120_1", name: "Stage 2", parent_job_id: "100_1" });
   });
 
   it("sets a choice by its record and a text attribute by its text; no parent means top level", async () => {

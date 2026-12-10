@@ -105,6 +105,8 @@ creation.
 | `SYNERGY_TOKEN` | yes | none | Personal access token |
 | `SYNERGY_ALLOW_MODIFY` | no | `false` | Set to `true` to add the modify tools |
 | `SYNERGY_DOWNLOAD_DIR` | no | `~/12dsynergy-downloads` | Where downloaded files are saved |
+| `SYNERGY_UPLOAD_DIR` | no | none | With the modify tools on: only files inside this folder can be uploaded |
+| `SYNERGY_ALLOW_HTTP` | no | `false` | Set to `true` to allow an `http://` server address, which sends the token unencrypted |
 
 On start the server checks the URL, the token and the server version, and stops with a clear message if any is wrong.
 
@@ -160,7 +162,9 @@ them, file search among them, are not described on the 12d Synergy help website.
 Uploading a name that already exists in the folder is refused unless you ask for a new version. Uploads are limited to
 200 MB per file, and every upload, check-in, delete and restore needs a change description,
 which 12d Synergy records in the file's history. With the flag on, the AI client can upload any file your account can
-read on your machine, so turn it on only for clients you trust.
+read on your machine. Set `SYNERGY_UPLOAD_DIR` to a folder to limit uploads to files inside it; this is recommended,
+because text coming from the server (a file name, a task description) could try to talk the AI client into uploading
+something else.
 
 ## 🔒 Safety
 
@@ -168,7 +172,9 @@ read on your machine, so turn it on only for clients you trust.
 - Permanent removal of a file (purge) is never available, with or without the flag. A deleted file can be restored.
 - Deleting a task and creating a job have no undo here; their descriptions tell the AI client to confirm with you first.
 - Issuing a file set, which emails files to contacts, is not available, and neither is editing contacts or companies.
-- The token is never written to logs, tool results or error messages.
+- The token is never written to logs, tool results or error messages, and an `http://` address is refused unless you
+  allow it, so the token is not sent unencrypted by mistake.
+- With `SYNERGY_UPLOAD_DIR` set, a file outside that folder cannot be uploaded, even through a link placed inside it.
 - Downloads are saved only inside the download folder, whatever the file is named on the server.
 
 ## 🗺️ Roadmap
@@ -192,7 +198,7 @@ read on your machine, so turn it on only for clients you trust.
 | `pnpm live-modify-check <folder-id>` | **Writes to the server**, only inside the scratch folder you name; `--tasks <job-id> <task-type>` also creates and deletes one task |
 
 `.env` is git-ignored; never commit a token. Run `pnpm build` before `pnpm live-check`, which starts the built server
-the way an MCP client would and calls every read tool once. Pass a job ID to choose the job: `pnpm live-check 93_1`.
+the way an MCP client would and calls every read tool once. Pass a job ID to choose the job: `pnpm live-check 100_1`.
 
 ### Releasing
 

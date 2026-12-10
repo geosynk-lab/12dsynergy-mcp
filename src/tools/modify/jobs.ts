@@ -14,7 +14,7 @@ export function registerModifyJobTools(server: McpServer, http: SynergyHttp) {
       inputSchema: {
         name: z.string().min(1).describe("Name of the new job."),
         description: z.string().default("").describe("Job description."),
-        parent_job_id: z.string().optional().describe("Job to create it in, e.g. 93_1."),
+        parent_job_id: z.string().optional().describe("Job to create it in, e.g. 100_1."),
         attributes: z
           .record(z.string(), z.string())
           .default({})

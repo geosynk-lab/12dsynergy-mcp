@@ -67,6 +67,7 @@ export async function connectTestClient(routes: Record<string, Reply>, overrides
     token: TEST_TOKEN,
     allowModify: false,
     downloadDir: "/tmp/unused",
+    uploadDir: undefined,
     ...overrides,
   };
   const server = new McpServer({ name: "test", version: "0.0.0" });
