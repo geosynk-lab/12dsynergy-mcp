@@ -333,6 +333,10 @@ results, and the client reported that it had no upload tool. One defect came out
 |---|---|---|
 | A file search for `.pdf` returned nothing, while `pdf` returned 134 files | The server finds no file for a term that starts with a dot; `*.pdf` and `name.pdf` both work | A term that starts with a dot is sent with `*` in front; the tool description says `*` stands for any text |
 
+A second run with `SYNERGY_ALLOW_MODIFY=true` showed the modify tools in the client, the connection check reporting
+them on, and the `.pdf` search returning 134 files with the fix. From an MCP client session, a small file was then
+uploaded to the scratch folder, renamed and deleted; its history read back as `v3 deleted, v2 renamed, v1 added`.
+
 ## Not done, or different from the plan (phase 1)
 
 - **Custom attribute filters:** checked live for a standard attribute (`Version`) and one custom choice attribute.
