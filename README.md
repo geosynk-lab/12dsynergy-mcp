@@ -15,6 +15,8 @@
 [![Maintained by Geosynk](https://img.shields.io/badge/maintained%20by-Geosynk-f47c22.svg)](https://geosynk.com.au/)
 [![12d Synergy REST API](https://img.shields.io/badge/12d%20Synergy-REST%20API-0078d4.svg)](https://help.12dsynergy.com/docs/restapi)
 
+<a href="https://www.12dsynergy.com/" target="_blank" rel="noopener noreferrer"><img src="https://raw.githubusercontent.com/geosynk-lab/12dsynergy-mcp/main/assets/12dsynergy.png" alt="12d Synergy" width="56" align="left" /></a>
+
 An MCP server for [12d Synergy](https://www.12dsynergy.com/). Give it your server URL and a personal access token, and
 an AI client (Claude, Cursor, Copilot and others) can browse jobs and folders, search files, download them and read
 tasks, contacts and issued file sets. Anything that changes data is off until you turn it on.
@@ -26,7 +28,8 @@ tasks, contacts and issued file sets. Anything that changes data is off until yo
 - **Read-only by default:** modify tools do not exist for the AI client unless you set one flag.
 - **Runs on your machine:** the token stays in your own MCP client configuration.
 - **Not an official 12d product:** built and maintained by Geosynk on the 12d Synergy REST API. "12d" and
-  "12d Synergy" are trademarks of 12d Solutions Pty Ltd, used here only to say what this server connects to.
+  "12d Synergy" and the 12d Synergy logo are trademarks of 12d Solutions Pty Ltd, used here only to say what this
+  server connects to.
 
 ---
 
