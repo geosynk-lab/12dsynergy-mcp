@@ -51,7 +51,10 @@ export function registerSearchTools(server: McpServer, http: SynergyHttp) {
         job_id: z.string().optional().describe("Search within this job, e.g. 93_1."),
         folder_id: z.string().optional().describe("Search within this folder, e.g. 327999_1."),
         include_sub_levels: z.boolean().default(true).describe("Also search sub-jobs or sub-folders."),
-        file_name: z.string().optional().describe("Text that appears in the file name."),
+        file_name: z
+          .string()
+          .optional()
+          .describe("Text that appears in the file name, e.g. survey or .pdf. * stands for any text."),
         contents: z.string().optional().describe("Text that appears inside the file, where the server has indexed it."),
         filters: z
           .array(

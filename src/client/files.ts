@@ -115,6 +115,15 @@ async function resolveFilter(http: SynergyHttp, standard: SearchAttributeDto[], 
 }
 
 /** Searches files within one job or one folder. */
+/**
+ * The server finds no file for a term that starts with a dot, such as ".pdf", but does for "*.pdf".
+ * So a bare extension is sent with the wildcard in front.
+ */
+function fileNameTerm(fileName: string | undefined): string {
+  const term = (fileName ?? "").trim();
+  return term.startsWith(".") ? `*${term}` : term;
+}
+
 export async function searchFiles(http: SynergyHttp, search: FileSearch): Promise<Paged<FileDto>> {
   const standard = search.filters.length > 0 ? await getStandardFileSearchAttributes(http) : [];
   const attributes = await Promise.all(search.filters.map((filter) => resolveFilter(http, standard, filter)));
@@ -133,7 +142,7 @@ export async function searchFiles(http: SynergyHttp, search: FileSearch): Promis
     {
       Page: search.page,
       PageSize: search.pageSize,
-      FileName: search.fileName ?? "",
+      FileName: fileNameTerm(search.fileName),
       Contents: search.contents ?? "",
       Attributes: attributes,
       LimitSearchTo: limit,
